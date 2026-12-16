@@ -77,6 +77,10 @@ const dict = {
     reason: "Reason",
     void: "Cancel",
     voidOrder: "Cancel order",
+    subtotal: "Subtotal",
+    discount: "Discount",
+    applyDiscount: "Apply discount",
+    removeDiscount: "Remove discount",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -150,6 +154,10 @@ const dict = {
     reason: "მიზეზი",
     void: "გაუქმება",
     voidOrder: "შეკვეთის გაუქმება",
+    subtotal: "ჯამი",
+    discount: "ფასდაკლება",
+    applyDiscount: "ფასდაკლების დამატება",
+    removeDiscount: "ფასდაკლების მოხსნა",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
