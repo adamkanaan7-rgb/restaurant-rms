@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { addItem, pay, removeDiscount, setDiscount, voidItem, voidOrder, voidPayment } from "../actions";
+import { addItem, moveOrder, pay, removeDiscount, setDiscount, voidItem, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -12,7 +12,7 @@ const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium ho
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
   const [t, supabase, { id }, { error }] = await Promise.all([getDict(), createClient(), params, searchParams]);
-  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }] = await Promise.all([
+  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
     supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
@@ -20,6 +20,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
     supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("products").select("id, category_id, name, price").eq("is_active", true).order("name"),
     supabase.from("order_discounts").select("kind, value, reason").eq("order_id", id).eq("status", "active").maybeSingle(),
+    supabase.from("restaurant_tables").select("id, name, dining_areas!inner(name, is_active)").eq("is_active", true).eq("dining_areas.is_active", true).order("name"),
+    supabase.rpc("busy_tables"),
   ]);
   if (!order) notFound();
 
@@ -27,6 +29,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const can = (p: string) => me.permissions.includes(p);
   const total = Number(totals?.total ?? 0), paid = Number(totals?.paid ?? 0), due = total - paid;
   const table = (order.restaurant_tables as unknown as { name: string } | null)?.name;
+  const busySet = new Set((busy ?? []) as string[]);
+  const freeTables = (tables ?? []).filter((x) => !busySet.has(x.id));
 
   return (
     <div className="grid max-w-6xl gap-6 lg:grid-cols-[1fr_24rem]">
@@ -36,6 +40,16 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? t.takeaway}</h1>
           {!open && <span className="rounded bg-slate-200 px-2 py-1 text-sm">{order.status === "closed" ? t.closed : t.voided}</span>}
         </div>
+        {open && can("orders.transfer") && freeTables.length > 0 && (
+          <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="table_id" required className={input} aria-label={t.moveTo}>
+              {freeTables.map((x) => (
+                <option key={x.id} value={x.id}>{(x.dining_areas as unknown as { name: string }).name} · {x.name}</option>
+              ))}
+            </select>
+            <button className={smallBtn}>{t.moveTo}</button>
+          </form>
+        )}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {open && (cats ?? []).map((c) => (
           <section key={c.id}>

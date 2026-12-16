@@ -1,6 +1,6 @@
 // POS browser test against a running app (npm run build && npm start) and the real Supabase project.
 // Same QA accounts and env vars as e2e-phase1.mjs. Needs QA menu/table rows first (as database owner):
-//   area 'QA Hall' with table 'QA T1'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50.
+//   area 'QA Hall' with tables 'QA T1', 'QA T2'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50.
 // Remove afterwards: QA orders (discounts, items, payments), then the QA rows.
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -43,15 +43,19 @@ async function tap(page, name, expectTotal) {
   assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
   assert.equal(await page.getByRole("button", { name: "Apply discount" }).count(), 0, "waiter should not give discounts");
   step("waiter cannot pay, cancel items or give discounts");
+  await page.locator("select[name=table_id]").selectOption({ label: "QA Hall · QA T2" });
+  await page.getByRole("button", { name: "Move to table" }).click();
+  await page.getByRole("heading", { name: /QA T2/ }).waitFor(); step("waiter moved order to QA T2");
   await page.getByRole("link", { name: /Back/ }).click();
-  await page.getByRole("link", { name: /QA T1/ }).first().waitFor(); step("table shows as open order");
+  await page.getByRole("link", { name: /QA T2/ }).first().waitFor();
+  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("QA T2 shows as open order, QA T1 free");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
 
   // Owner (cashier rights) takes split payment
   await signIn(page, "qa-owner@rms-test.invalid", process.env.QA_OWNER_PASSWORD);
   await page.goto(B + "/pos");
-  await page.getByRole("link", { name: /QA T1 · 8.10/ }).click();
+  await page.getByRole("link", { name: /QA T2 · 8.10/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   await page.locator("select[name=method]").selectOption("cash");
   await page.locator("input[name=amount]").fill("5");
@@ -71,7 +75,7 @@ async function tap(page, name, expectTotal) {
   await page.locator("input[name=amount]").fill("3,10");
   await page.getByRole("button", { name: "Pay" }).click();
   await page.waitForURL(B + "/pos");
-  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("card pays the rest, order closed, table free again");
+  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("card pays the rest, order closed");
 
   // Takeaway opened by mistake: add, cancel item, cancel order
   await page.getByRole("button", { name: "Takeaway" }).click();

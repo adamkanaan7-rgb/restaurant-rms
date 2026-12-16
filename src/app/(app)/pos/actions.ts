@@ -57,3 +57,8 @@ export async function removeDiscount(orderId: string, f: FormData) {
   await rpc("remove_discount", { p_order: orderId, p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
   redirect(`/pos/${orderId}`);
 }
+
+export async function moveOrder(orderId: string, f: FormData) {
+  await rpc("move_order", { p_order: orderId, p_table_id: String(f.get("table_id") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
