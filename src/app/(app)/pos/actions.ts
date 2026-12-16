@@ -19,9 +19,9 @@ export async function openOrder(f: FormData) {
   redirect(`/pos/${id}`);
 }
 
-export async function addItem(orderId: string, productId: string) {
+export async function addItem(orderId: string, productId: string, categoryId: string) {
   await rpc("add_order_item", { p_order: orderId, p_product: productId, p_qty: 1 }, `/pos/${orderId}`);
-  redirect(`/pos/${orderId}`);
+  redirect(`/pos/${orderId}?cat=${categoryId}`); // stay on the same category tab
 }
 
 export async function voidItem(orderId: string, f: FormData) {
@@ -70,5 +70,10 @@ export async function addModifier(orderId: string, f: FormData) {
 
 export async function voidModifier(orderId: string, f: FormData) {
   await rpc("void_item_modifier", { p_item_modifier: String(f.get("id")), p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function sendToKitchen(orderId: string) {
+  await rpc("send_to_kitchen", { p_order: orderId }, `/pos/${orderId}`);
   redirect(`/pos/${orderId}`);
 }

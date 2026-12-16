@@ -1,7 +1,8 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { saveArea, saveTable } from "./actions";
+import { moveTable, saveArea, saveTable } from "./actions";
+import { FloorEditor } from "./floor-editor";
 import { SaveForm } from "../save-form";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -12,7 +13,7 @@ export default async function TablesPage() {
   const [t, supabase] = await Promise.all([getDict(), createClient()]);
   const [{ data: areas }, { data: tables }] = await Promise.all([
     supabase.from("dining_areas").select("id, name, sort_order, is_active").order("sort_order").order("name"),
-    supabase.from("restaurant_tables").select("id, area_id, name, seats, is_active").order("name"),
+    supabase.from("restaurant_tables").select("id, area_id, name, seats, is_active, shape, pos_x, pos_y").order("name"),
   ]);
   const list = areas ?? [];
 
@@ -21,6 +22,12 @@ export default async function TablesPage() {
     <label className="flex items-center gap-2 text-sm">
       <input key={String(on)} type="checkbox" name="is_active" defaultChecked={on} className="size-5" /> {t.active}
     </label>
+  );
+  const shapeSelect = (value = "square") => (
+    <select key={value} name="shape" defaultValue={value} className={input} aria-label={t.shape}>
+      <option value="square">{t.square}</option>
+      <option value="round">{t.round}</option>
+    </select>
   );
   const areaSelect = (value?: string) => (
     <select key={value} name="area_id" defaultValue={value} required className={input} aria-label={t.area}>
@@ -55,6 +62,7 @@ export default async function TablesPage() {
             {areaSelect()}
             <input name="name" required maxLength={40} placeholder={t.tableName} className={input} />
             <input name="seats" type="number" min={1} max={100} placeholder={t.seats} className={`${input} w-24`} />
+            {shapeSelect()}
           </SaveForm>
         </section>
       )}
@@ -62,11 +70,14 @@ export default async function TablesPage() {
       {list.map((a) => (
         <section key={a.id} className="space-y-2 rounded-xl bg-white p-5 ring-1 ring-slate-200">
           <h2 className={`font-semibold ${a.is_active ? "" : "text-slate-400"}`}>{a.name}</h2>
+          <FloorEditor key={(tables ?? []).filter((x) => x.area_id === a.id && x.is_active).map((x) => x.id + x.shape + x.name).join()}
+            tables={(tables ?? []).filter((x) => x.area_id === a.id && x.is_active)} move={moveTable} hint={t.dragHint} />
           {(tables ?? []).filter((x) => x.area_id === a.id).map((x) => (
             <SaveForm key={x.id} action={saveTable} label={t.save} saved={t.saved} className={`${row} border-t border-slate-100 pt-2`}>
               <input type="hidden" name="id" value={x.id} />
               <input key={x.name} name="name" defaultValue={x.name} required maxLength={40} className={input} aria-label={t.tableName} />
               <input key={x.seats} name="seats" type="number" min={1} max={100} defaultValue={x.seats} className={`${input} w-24`} aria-label={t.seats} />
+              {shapeSelect(x.shape)}
               {areaSelect(x.area_id)}
               {activeBox(x.is_active)}
             </SaveForm>

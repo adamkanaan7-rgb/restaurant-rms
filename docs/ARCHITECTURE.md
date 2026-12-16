@@ -97,9 +97,11 @@ Not built yet: portion sizes (`product_variants`). For now a size is its own pro
 | Table | Purpose |
 |---|---|
 | `dining_areas` | hall, terrace...: name, sort order, active |
-| `restaurant_tables` | area, name/number, seats, active. Never deleted: deactivate. Busy/free comes from open orders |
+| `restaurant_tables` | area, name/number, seats, shape (square/round), `pos_x`/`pos_y` (% of the floor box), active. Never deleted: deactivate. Busy/free comes from open orders |
 
-Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). No drag-and-drop floor plan yet: tables are listed by area.
+Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). Floor plan: on the Tables page a manager drags each table to its place (or arrow keys); the POS shows the same plan per area, colored free / mine (with total) / busy. Tables without a spot get an automatic grid spot (`src/lib/floor.ts`).
+
+Simple waiter mode: staff without the dashboard land straight on the POS (or the kitchen screen); the order page has category tabs and big product buttons.
 
 ### Phase 2c POS tables (built and tested)
 
@@ -118,6 +120,17 @@ Discounts (`order_discounts`): one active per order, percent or fixed ₾, with 
 Move order (`move_order`, needs `orders.transfer`: waiter and up): open order to a free active table; the audit log keeps the old table. Tests: `supabase/tests/pos_move.test.sql`.
 Extras (`modifiers`, `order_item_modifiers`): an extra (e.g. "Extra cheese" +2 ₾) belongs to a menu category and can be added to any item of that category; name and price frozen on the order; line = (item + extras) × quantity; a line with extras doesn't stack with plain taps. Removing an extra needs `orders.void` + reason. Tests: `supabase/tests/pos_extras.test.sql`.
 Not built yet: required choices (e.g. "pick 1 sauce"), merging two tables' orders, split into separate bills, cash change calculator, printed receipt.
+
+### Phase 3 kitchen (built and tested)
+
+| Table / column | Purpose |
+|---|---|
+| `kitchen_stations` | Kitchen, Grill, Bar...: name, active. Managed on the Menu page (`menu.manage`) |
+| `products.station_id` | where the product is cooked; empty = not cooked (e.g. bottled drinks), never sent |
+| `order_items.kitchen_status` | null = not sent, then new → preparing → ready → served, with `sent_at`, `ready_at`, `served_at` |
+
+Simpler than the planned separate ticket tables: a "ticket" is the sent items of one order. Functions: `send_to_kitchen` (waiter), `set_kitchen_status` (forward only, one step; kitchen does preparing/ready, waiter or kitchen does served; two screens can't do the same step twice), `kitchen_queue` (what the screen shows; kitchen staff can't read orders, prices or payments). Sent lines never change: new taps make a new line, extras can't be added after sending. Cancelled sent items show as CANCELLED for 30 minutes.
+The kitchen screen (`/kitchen`, station filter) refreshes every 5 seconds (shortcut instead of Realtime). Tests: `supabase/tests/pos_kitchen.test.sql`, `scripts/e2e-kitchen.mjs`.
 
 ### Planned tables (added in their phase)
 

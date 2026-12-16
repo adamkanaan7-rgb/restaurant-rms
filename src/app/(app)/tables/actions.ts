@@ -1,5 +1,8 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { saveRow, text, type Result } from "@/lib/save-row";
 
 export async function saveArea(_: Result, f: FormData): Promise<Result> {
@@ -18,6 +21,17 @@ export async function saveTable(_: Result, f: FormData): Promise<Result> {
   if (!name || name.length > 40) return { ok: false, message: "Name is required (max 40 characters)" };
   if (!Number.isInteger(seats) || seats < 1 || seats > 100) return { ok: false, message: "Seats must be 1 to 100" };
   if (!area_id) return { ok: false, message: "Choose an area" };
-  const row = { name, seats, area_id, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
+  const shape = text(f, "shape") || "square";
+  if (!["square", "round"].includes(shape)) return { ok: false, message: "Unknown shape" };
+  const row = { name, seats, area_id, shape, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
   return saveRow("tables.manage", "restaurant_tables", text(f, "id"), row, "/tables");
+}
+
+// Floor plan drag: position in percent of the area's plan. RLS allows only tables.manage; the DB checks 0-100.
+export async function moveTable(id: string, x: number, y: number) {
+  await requirePermission("tables.manage");
+  if (![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 100)) return;
+  const supabase = await createClient();
+  await supabase.from("restaurant_tables").update({ pos_x: x, pos_y: y }).eq("id", id);
+  revalidatePath("/tables");
 }

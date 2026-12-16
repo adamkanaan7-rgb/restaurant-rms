@@ -13,7 +13,7 @@ async function signIn(page, email, password) {
   await page.fill("input[name=email]", email);
   await page.fill("input[name=password]", password);
   await page.locator("form button").last().click();
-  await page.waitForURL(B + "/");
+  await page.waitForURL((u) => !u.pathname.startsWith("/login")); // waiters land on /pos, managers on /
 }
 
 (async () => {
@@ -28,7 +28,7 @@ async function signIn(page, email, password) {
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   assert.ok(!(await page.locator("aside nav").innerText()).includes("Menu")); step("waiter has no Menu link");
   await page.goto(B + "/menu");
-  assert.equal(page.url(), B + "/"); step("waiter sent away from /menu");
+  assert.equal(page.url(), B + "/pos"); step("waiter sent away from /menu");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
 
@@ -61,8 +61,8 @@ async function signIn(page, email, password) {
   await page.waitForTimeout(1000);
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40", "price jumped back after save");
   await prod.locator("input[name=is_active]").uncheck();
-  await prod.getByRole("button", { name: "Save" }).click();
-  await page.waitForLoadState("networkidle"); // "Saved." is still on screen from the price save, so wait for the request itself
+  // "Saved." is still on screen from the previous save, so wait for this save's own request to finish
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), prod.getByRole("button", { name: "Save" }).click()]);
   await page.reload();
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40");
   assert.equal(await prod.locator("input[name=is_active]").isChecked(), false); step("price edit and deactivate saved after reload");

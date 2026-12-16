@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { addItem, addModifier, moveOrder, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
+import { setKitchenStatus } from "../../kitchen/actions";
+import { addItem, addModifier, moveOrder, sendToKitchen, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -11,10 +12,10 @@ const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium ho
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
-  const [t, supabase, { id }, { error }] = await Promise.all([getDict(), createClient(), params, searchParams]);
+  const [t, supabase, { id }, { error, cat }] = await Promise.all([getDict(), createClient(), params, searchParams]);
   const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
-    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason, products(category_id), order_item_modifiers(id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
+    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
     supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
@@ -27,11 +28,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   if (!order) notFound();
 
   const open = order.status === "open";
+  const shownCat = (cats ?? []).find((c) => c.id === cat) ?? (cats ?? [])[0];
   const can = (p: string) => me.permissions.includes(p);
   const total = Number(totals?.total ?? 0), paid = Number(totals?.paid ?? 0), due = total - paid;
   const table = (order.restaurant_tables as unknown as { name: string } | null)?.name;
   const busySet = new Set((busy ?? []) as string[]);
   const freeTables = (tables ?? []).filter((x) => !busySet.has(x.id));
+  const product = (i: { products: unknown }) => i.products as unknown as { category_id: string; station_id: string | null } | null;
+  const unsent = (items ?? []).some((i) => i.status === "active" && !i.kitchen_status && product(i)?.station_id);
+  const kName: Record<string, string> = { new: t.kNew, preparing: t.kPreparing, ready: t.kReady, served: t.kServed };
 
   return (
     <div className="grid max-w-6xl gap-6 lg:grid-cols-[1fr_24rem]">
@@ -52,20 +57,28 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           </form>
         )}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {open && (cats ?? []).map((c) => (
-          <section key={c.id}>
-            <h2 className="mb-2 font-semibold">{c.name}</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-              {(products ?? []).filter((p) => p.category_id === c.id).map((p) => (
-                <form key={p.id} action={addItem.bind(null, order.id, p.id)}>
-                  <button className="flex h-20 w-full flex-col items-center justify-center rounded-xl bg-white p-2 text-center font-medium ring-1 ring-slate-200 hover:bg-green-50">
-                    {p.name}<span className="text-sm text-slate-500">{gel(p.price)}</span>
+        {open && shownCat && (
+          <section className="space-y-3">
+            {/* One category at a time: big tabs, then big product buttons. */}
+            <nav className="flex flex-wrap gap-2" aria-label={t.categories}>
+              {(cats ?? []).map((c) => (
+                <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`} aria-current={c.id === shownCat.id ? "page" : undefined}
+                  className={`rounded-lg px-4 py-3 font-semibold ring-1 ring-slate-300 ${c.id === shownCat.id ? "bg-slate-900 text-white" : "bg-white"}`}>
+                  {c.name}
+                </Link>
+              ))}
+            </nav>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
+                <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)}>
+                  <button className="flex h-24 w-full flex-col items-center justify-center rounded-xl bg-white p-2 text-center text-lg font-semibold ring-1 ring-slate-200 hover:bg-green-50 active:bg-green-100">
+                    {p.name}<span className="text-sm font-normal text-slate-500">{gel(p.price)}</span>
                   </button>
                 </form>
               ))}
             </div>
           </section>
-        ))}
+        )}
       </div>
 
       <aside className="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:self-start">
@@ -74,13 +87,25 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           {(items ?? []).map((i) => {
             const mods = i.order_item_modifiers ?? [];
             const each = Number(i.unit_price) + mods.filter((m) => m.status === "active").reduce((s, m) => s + Number(m.price), 0);
-            const category = (i.products as unknown as { category_id: string } | null)?.category_id;
+            const category = product(i)?.category_id;
             const choices = (modifiers ?? []).filter((m) => m.category_id === category && !mods.some((x) => x.status === "active" && x.name === m.name));
             return (
             <li key={i.id} className="space-y-1 py-2">
               <div className={`flex justify-between gap-2 ${i.status === "void" ? "text-slate-400 line-through" : ""}`}>
                 <span>{i.quantity} × {i.name}</span><span>{gel(each * i.quantity)}</span>
               </div>
+              {i.status === "active" && i.kitchen_status && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span data-testid="kitchen-status" className={`rounded px-2 py-0.5 ${i.kitchen_status === "ready" ? "bg-green-100 font-bold text-green-800" : "bg-slate-100 text-slate-600"}`}>
+                    {kName[i.kitchen_status]}
+                  </span>
+                  {i.kitchen_status === "ready" && (
+                    <form action={setKitchenStatus.bind(null, i.id, "served", `/pos/${order.id}`)}>
+                      <button className={`${smallBtn} min-h-8`}>{t.markServed}</button>
+                    </form>
+                  )}
+                </div>
+              )}
               {mods.map((m) => (
                 <div key={m.id} className="pl-4 text-sm">
                   <div className={`flex justify-between ${m.status === "void" ? "text-slate-400 line-through" : "text-slate-600"}`}>
@@ -96,7 +121,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                   )}
                 </div>
               ))}
-              {open && i.status === "active" && choices.length > 0 && (
+              {open && i.status === "active" && !i.kitchen_status && choices.length > 0 && (
                 <form action={addModifier.bind(null, order.id)} className="flex gap-2 pl-4">
                   <input type="hidden" name="item_id" value={i.id} />
                   <select name="modifier_id" className={`${input} min-h-8 flex-1 text-sm`} aria-label={t.extras}>
@@ -117,6 +142,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             );
           })}
         </ul>
+
+        {open && unsent && (
+          <form action={sendToKitchen.bind(null, order.id)}>
+            <button className="w-full rounded-lg bg-amber-500 px-4 font-semibold text-white">{t.sendToKitchen}</button>
+          </form>
+        )}
 
         <dl className="space-y-1 border-t border-slate-200 pt-3">
           {discount && <>

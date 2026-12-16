@@ -35,11 +35,11 @@ const navText = async (page) => (await page.locator("aside nav").innerText());
 
   // Waiter
   await signIn(page, WAITER, pw.waiter);
-  await page.waitForURL(B + "/");
+  await page.waitForURL(B + "/pos"); // waiters land on the POS
   let nav = await navText(page);
   assert.ok(!nav.includes("თანამშრომლები"), "waiter should not see Employees"); step("waiter signed in, no Employees link");
   await page.goto(B + "/employees");
-  assert.equal(page.url(), B + "/"); step("waiter sent away from /employees");
+  assert.equal(page.url(), B + "/pos"); step("waiter sent away from /employees");
   await page.getByRole("button", { name: "გასვლა" }).click();
   await page.waitForURL(/\/login$/);
   await page.goto(B + "/");
