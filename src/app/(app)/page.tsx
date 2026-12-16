@@ -1,0 +1,45 @@
+import { getCurrentEmployee } from "@/lib/auth";
+import { getDict, getLocale } from "@/lib/i18n";
+import { createClient } from "@/lib/supabase/server";
+import { NAV } from "@/lib/nav";
+
+export default async function HomePage() {
+  const [me, t, locale, supabase] = await Promise.all([getCurrentEmployee(), getDict(), getLocale(), createClient()]);
+  const [{ data: settings }, { data: role }] = await Promise.all([
+    supabase.from("restaurant_settings").select("name, timezone").single(),
+    supabase.from("roles").select("name_en, name_ka").eq("id", me.role_id).single(),
+  ]);
+  const today = new Intl.DateTimeFormat(locale === "ka" ? "ka-GE" : "en-GB", {
+    dateStyle: "full",
+    timeZone: settings?.timezone ?? "Asia/Tbilisi",
+  }).format(new Date());
+  const modules = NAV.filter((i) => i.href !== "/" && (!i.permission || me.permissions.includes(i.permission)));
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <div>
+        <p className="text-sm text-slate-500">{settings?.name} · {t.today}: {today}</p>
+        <h1 className="text-2xl font-semibold">{t.welcome}, {me.full_name}</h1>
+        <p className="text-slate-600">{locale === "ka" ? role?.name_ka : role?.name_en}</p>
+      </div>
+
+      {me.permissions.includes("dashboard.view") && (
+        <section className="rounded-xl bg-white p-5 ring-1 ring-slate-200">
+          <p className="text-slate-600">{t.noSalesYet}</p>
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-3 font-semibold">{t.yourAccess}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {modules.map((m) => (
+            <div key={m.href} className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+              <div className="font-medium">{t[m.label]}</div>
+              {m.phase && <div className="text-sm text-slate-500">{t.comingInPhase} {m.phase}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
