@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { addItem, moveOrder, pay, removeDiscount, setDiscount, voidItem, voidOrder, voidPayment } from "../actions";
+import { addItem, addModifier, moveOrder, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -12,9 +12,9 @@ const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium ho
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
   const [t, supabase, { id }, { error }] = await Promise.all([getDict(), createClient(), params, searchParams]);
-  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }] = await Promise.all([
+  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
-    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason").eq("order_id", id).order("created_at"),
+    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason, products(category_id), order_item_modifiers(id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
     supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
@@ -22,6 +22,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
     supabase.from("order_discounts").select("kind, value, reason").eq("order_id", id).eq("status", "active").maybeSingle(),
     supabase.from("restaurant_tables").select("id, name, dining_areas!inner(name, is_active)").eq("is_active", true).eq("dining_areas.is_active", true).order("name"),
     supabase.rpc("busy_tables"),
+    supabase.from("modifiers").select("id, category_id, name, price").eq("is_active", true).order("name"),
   ]);
   if (!order) notFound();
 
@@ -70,11 +71,40 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
       <aside className="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:self-start">
         <ul className="divide-y divide-slate-100">
           {(items ?? []).length === 0 && <li className="py-2 text-slate-500">{t.noItems}</li>}
-          {(items ?? []).map((i) => (
+          {(items ?? []).map((i) => {
+            const mods = i.order_item_modifiers ?? [];
+            const each = Number(i.unit_price) + mods.filter((m) => m.status === "active").reduce((s, m) => s + Number(m.price), 0);
+            const category = (i.products as unknown as { category_id: string } | null)?.category_id;
+            const choices = (modifiers ?? []).filter((m) => m.category_id === category && !mods.some((x) => x.status === "active" && x.name === m.name));
+            return (
             <li key={i.id} className="space-y-1 py-2">
               <div className={`flex justify-between gap-2 ${i.status === "void" ? "text-slate-400 line-through" : ""}`}>
-                <span>{i.quantity} × {i.name}</span><span>{gel(Number(i.unit_price) * i.quantity)}</span>
+                <span>{i.quantity} × {i.name}</span><span>{gel(each * i.quantity)}</span>
               </div>
+              {mods.map((m) => (
+                <div key={m.id} className="pl-4 text-sm">
+                  <div className={`flex justify-between ${m.status === "void" ? "text-slate-400 line-through" : "text-slate-600"}`}>
+                    <span>+ {m.name}</span><span>{gel(m.price)}</span>
+                  </div>
+                  {m.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {m.void_reason}</p>}
+                  {open && i.status === "active" && m.status === "active" && can("orders.void") && (
+                    <form action={voidModifier.bind(null, order.id)} className="mt-1 flex gap-2">
+                      <input type="hidden" name="id" value={m.id} />
+                      <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-8 flex-1 text-sm`} />
+                      <button className={`${smallBtn} min-h-8`}>{t.void}</button>
+                    </form>
+                  )}
+                </div>
+              ))}
+              {open && i.status === "active" && choices.length > 0 && (
+                <form action={addModifier.bind(null, order.id)} className="flex gap-2 pl-4">
+                  <input type="hidden" name="item_id" value={i.id} />
+                  <select name="modifier_id" className={`${input} min-h-8 flex-1 text-sm`} aria-label={t.extras}>
+                    {choices.map((m) => <option key={m.id} value={m.id}>{m.name} +{gel(m.price)}</option>)}
+                  </select>
+                  <button className={`${smallBtn} min-h-8`}>{t.addExtra}</button>
+                </form>
+              )}
               {i.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {i.void_reason}</p>}
               {open && i.status === "active" && can("orders.void") && (
                 <form action={voidItem.bind(null, order.id)} className="flex gap-2">
@@ -84,7 +114,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                 </form>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
 
         <dl className="space-y-1 border-t border-slate-200 pt-3">

@@ -1,6 +1,6 @@
 // Menu module browser test against a running app (npm run build && npm start) and the real Supabase project.
 // Same QA accounts and env vars as e2e-phase1.mjs. Adds rows named "QA <time>"; remove afterwards in SQL:
-//   delete from products where name like 'QA %'; delete from menu_categories where name like 'QA %';
+//   delete from modifiers where name like 'QA %'; delete from products where name like 'QA %'; delete from menu_categories where name like 'QA %';
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
@@ -62,7 +62,7 @@ async function signIn(page, email, password) {
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40", "price jumped back after save");
   await prod.locator("input[name=is_active]").uncheck();
   await prod.getByRole("button", { name: "Save" }).click();
-  await prod.getByText("Saved.").waitFor();
+  await page.waitForLoadState("networkidle"); // "Saved." is still on screen from the price save, so wait for the request itself
   await page.reload();
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40");
   assert.equal(await prod.locator("input[name=is_active]").isChecked(), false); step("price edit and deactivate saved after reload");
@@ -72,6 +72,15 @@ async function signIn(page, email, password) {
   await addProd.locator("input[name=price]").fill("5");
   await addProd.getByRole("button").click();
   assert.equal(await addProd.getByRole("status").innerText(), "Name already exists"); step("duplicate name refused");
+
+  const catSection = page.locator("section", { has: page.getByRole("heading", { name: `${tag} cat` }) });
+  const addExtra = catSection.locator("form", { has: page.getByRole("button", { name: "+ Extra" }) });
+  await addExtra.locator("input[name=name]").fill(`${tag} cheese`);
+  await addExtra.locator("input[name=price]").fill("2,5");
+  await addExtra.getByRole("button").click();
+  const extra = catSection.locator("form", { has: page.locator(`input[name=name][value="${tag} cheese"]`) });
+  await extra.waitFor();
+  assert.equal(await extra.locator("input[name=price]").inputValue(), "2.50"); step("extra added to category, 2,5 stored as 2.50");
 
   assert.deepEqual(errors, []); step("no browser errors");
   await browser.close();
