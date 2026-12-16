@@ -150,6 +150,10 @@ const dict = {
     printReceipt: "Receipt",
     notFiscal: "Not a fiscal receipt",
     thankYou: "Thank you!",
+    joinWith: "Join with table",
+    separateBill: "Separate bill",
+    mainBill: "Main bill",
+    splitOne: "1 to separate bill",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -296,6 +300,10 @@ const dict = {
     printReceipt: "ქვითარი",
     notFiscal: "არ არის ფისკალური ჩეკი",
     thankYou: "გმადლობთ!",
+    joinWith: "მაგიდასთან გაერთიანება",
+    separateBill: "ცალკე ანგარიში",
+    mainBill: "მთავარი ანგარიში",
+    splitOne: "1 ცალკე ანგარიშზე",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

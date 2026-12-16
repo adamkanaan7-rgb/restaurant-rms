@@ -13,7 +13,7 @@ export default async function PosPage({ searchParams }: PageProps<"/pos">) {
     supabase.from("dining_areas").select("id, name").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("restaurant_tables").select("id, area_id, name, seats, shape, pos_x, pos_y").eq("is_active", true).order("name"),
     supabase.rpc("busy_tables"),
-    supabase.from("orders").select("id, order_no, table_id").eq("status", "open").order("created_at"),
+    supabase.from("orders").select("id, order_no, table_id, split_from").eq("status", "open").order("created_at"),
     supabase.from("order_totals").select("order_id, total"),
   ]);
   const busySet = new Set((busy ?? []) as string[]);
@@ -42,7 +42,7 @@ export default async function PosPage({ searchParams }: PageProps<"/pos">) {
           <div className="flex flex-wrap gap-2">
             {(orders ?? []).map((o) => (
               <Link key={o.id} href={`/pos/${o.id}`} className="rounded-lg bg-amber-100 px-4 py-3 font-medium ring-1 ring-amber-300">
-                #{o.order_no} · {o.table_id ? tableName.get(o.table_id) : t.takeaway} · {gel(total.get(o.id) ?? 0)}
+                #{o.order_no} · {o.table_id ? tableName.get(o.table_id) : o.split_from ? t.separateBill : t.takeaway} · {gel(total.get(o.id) ?? 0)}
               </Link>
             ))}
           </div>

@@ -119,7 +119,7 @@ Tests: `supabase/tests/pos.test.sql`, browser `scripts/e2e-pos.mjs`.
 Discounts (`order_discounts`): one active per order, percent or fixed ₾, with reason, needs `orders.discount` (manager+). Total = items − discount; a fixed discount never exceeds the items; a discount can't push the total below what is already paid. Replace/remove = old row voided. Tests: `supabase/tests/pos_discounts.test.sql`.
 Move order (`move_order`, needs `orders.transfer`: waiter and up): open order to a free active table; the audit log keeps the old table. Tests: `supabase/tests/pos_move.test.sql`.
 Extras (`modifiers`, `order_item_modifiers`): an extra (e.g. "Extra cheese" +2 ₾) belongs to a menu category and can be added to any item of that category; name and price frozen on the order; line = (item + extras) × quantity; a line with extras doesn't stack with plain taps. Removing an extra needs `orders.void` + reason. Tests: `supabase/tests/pos_extras.test.sql`.
-Not built yet: required choices (e.g. "pick 1 sauce"), merging two tables' orders, split into separate bills, cash change calculator, printed receipt.
+Separate bills: `split_item` moves one portion to a separate bill (`orders.split_from`, no table), paid and printed on its own; refused if the main bill would be left with less than already paid. Join tables: `merge_orders` moves all items of one unpaid, undiscounted bill onto another table's bill and voids the empty one ("Merged into #N"). Sizes are entered as extras (e.g. "Large +2.00"). Not built: required choices (e.g. "pick 1 sauce"), cash change calculator. Tests: `pos_split.test.sql`, `scripts/e2e-split.mjs`.
 
 ### Phase 3 kitchen (built and tested)
 
