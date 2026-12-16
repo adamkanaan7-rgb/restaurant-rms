@@ -43,14 +43,15 @@ export function CreateEmployeeForm({ roles, t }: { roles: Role[]; t: T }) {
 
 export function EditEmployeeForm({ id, roleId, isActive, roles, t }: { id: string; roleId: string; isActive: boolean; roles: Role[]; t: T }) {
   const [state, action, pending] = useActionState(updateEmployee, null);
+  // key = saved value: React resets a form after submit, so remount inputs to show what was just saved, not the old value.
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <select name="role_id" defaultValue={roleId} className="rounded-lg border border-slate-300 bg-white px-2" aria-label={t.role}>
+      <select key={roleId} name="role_id" defaultValue={roleId} className="rounded-lg border border-slate-300 bg-white px-2" aria-label={t.role}>
         {roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
       </select>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="is_active" defaultChecked={isActive} className="size-5" /> {t.active}
+        <input key={String(isActive)} type="checkbox" name="is_active" defaultChecked={isActive} className="size-5" /> {t.active}
       </label>
       <button disabled={pending} className="rounded-lg border border-slate-300 px-4 text-sm font-medium hover:bg-slate-100 disabled:opacity-60">{t.save}</button>
       <Status state={state} t={t} />
