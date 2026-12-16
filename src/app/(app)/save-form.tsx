@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import type { Result } from "./actions";
+import type { Result } from "@/lib/save-row";
 
-// One form shell for every menu add/edit form: submit button + saved/error message.
+// One form shell for simple add/edit forms: submit button + saved/error message.
 export function SaveForm({ action, label, saved, className, children }: {
   action: (s: Result, f: FormData) => Promise<Result>;
   label: string;

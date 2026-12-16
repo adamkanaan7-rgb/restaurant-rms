@@ -92,6 +92,15 @@ Supabase `auth.users` keeps email and password hash; we store no other personal 
 Every active employee reads the menu; only `menu.manage` changes it; price changes are audited (`supabase/tests/menu.test.sql`, browser test `scripts/e2e-menu.mjs`).
 Not built yet: portion sizes (`product_variants`) and extras (`modifier_groups`, `modifiers`). For now a size is its own product (e.g. "Adjaruli large").
 
+### Phase 2b table tables (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `dining_areas` | hall, terrace...: name, sort order, active |
+| `restaurant_tables` | area, name/number, seats, active. Never deleted: deactivate. Busy/free comes from open orders |
+
+Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). No drag-and-drop floor plan yet: tables are listed by area.
+
 ### Planned tables (added in their phase)
 
 | Phase | Tables | Key points |

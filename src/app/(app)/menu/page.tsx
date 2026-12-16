@@ -2,7 +2,7 @@ import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { saveCategory, saveProduct } from "./actions";
-import { SaveForm } from "./forms";
+import { SaveForm } from "../save-form";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
 const row = "flex flex-wrap items-center gap-2";
