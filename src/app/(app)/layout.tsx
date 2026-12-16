@@ -5,9 +5,13 @@ import { NAV } from "@/lib/nav";
 import { signOut } from "@/app/actions";
 import { LocaleSwitch } from "@/app/locale-switch";
 import { NavLink } from "./nav-link";
+import { clockIn, clockOut } from "./shift-actions";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const [me, t] = await Promise.all([getCurrentEmployee(), getDict()]);
+  const [me, t, supabase] = await Promise.all([getCurrentEmployee(), getDict(), createClient()]);
+  const { data: shift } = await supabase.from("employee_shifts").select("clock_in").eq("employee_id", me.id).is("clock_out", null).maybeSingle();
+  const since = shift && new Date(shift.clock_in).toLocaleTimeString("en-GB", { timeZone: "Asia/Tbilisi", hour: "2-digit", minute: "2-digit" });
   const items = NAV.filter((i) => !i.permission || me.permissions.includes(i.permission));
 
   return (
@@ -29,6 +33,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
       <div className="flex flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2">
+          <form action={shift ? clockOut : clockIn} className="mr-auto">
+            {shift && <span data-testid="on-shift" className="mr-2 text-sm text-green-700">{t.onShift} {since}</span>}
+            <button className={`rounded-lg px-3 py-2 text-sm font-semibold ${shift ? "bg-slate-100 text-slate-700" : "bg-green-600 text-white"}`}>
+              {shift ? t.clockOut : t.clockIn}
+            </button>
+          </form>
           <Link href="/account" className="rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-100">{me.full_name}</Link>
           <LocaleSwitch />
           <form action={signOut}>
