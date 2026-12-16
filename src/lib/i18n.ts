@@ -52,6 +52,13 @@ const dict = {
     category: "Category",
     order: "Order",
     noCategories: "No categories yet. Add one first.",
+    areas: "Areas (hall, terrace...)",
+    area: "Area",
+    addArea: "Add area",
+    addTable: "Add table",
+    tableName: "Table name or number",
+    seats: "Seats",
+    noAreas: "No areas yet. Add one first.",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -100,6 +107,13 @@ const dict = {
     category: "კატეგორია",
     order: "რიგი",
     noCategories: "კატეგორიები ჯერ არ არის. ჯერ დაამატეთ კატეგორია.",
+    areas: "ზონები (დარბაზი, ტერასა...)",
+    area: "ზონა",
+    addArea: "ზონის დამატება",
+    addTable: "მაგიდის დამატება",
+    tableName: "მაგიდის სახელი ან ნომერი",
+    seats: "ადგილები",
+    noAreas: "ზონები ჯერ არ არის. ჯერ დაამატეთ ზონა.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

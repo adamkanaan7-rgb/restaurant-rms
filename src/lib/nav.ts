@@ -4,7 +4,7 @@ import type { Dict } from "@/lib/i18n";
 export const NAV: { href: string; label: keyof Dict; permission?: string; phase?: number }[] = [
   { href: "/", label: "home" },
   { href: "/pos", label: "pos", permission: "orders.create", phase: 2 },
-  { href: "/tables", label: "tables", permission: "tables.manage", phase: 2 },
+  { href: "/tables", label: "tables", permission: "tables.manage" },
   { href: "/menu", label: "menu", permission: "menu.manage" },
   { href: "/kitchen", label: "kitchen", permission: "kitchen.view", phase: 3 },
   { href: "/inventory", label: "inventory", permission: "inventory.view", phase: 4 },
