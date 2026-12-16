@@ -45,6 +45,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           <Link href="/pos" className={smallBtn}>← {t.back}</Link>
           <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? t.takeaway}</h1>
           {!open && <span className="rounded bg-slate-200 px-2 py-1 text-sm">{order.status === "closed" ? t.closed : t.voided}</span>}
+          {order.status !== "void" && <Link href={`/pos/${order.id}/receipt`} className={`${smallBtn} ml-auto py-2`}>{t.printReceipt}</Link>}
         </div>
         {open && can("orders.transfer") && freeTables.length > 0 && (
           <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">

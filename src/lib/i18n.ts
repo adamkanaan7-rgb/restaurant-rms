@@ -146,6 +146,10 @@ const dict = {
     topItems: "Top items (before discounts)",
     hoursWorked: "Hours worked",
     staffNow: "On shift now",
+    print: "Print",
+    printReceipt: "Receipt",
+    notFiscal: "Not a fiscal receipt",
+    thankYou: "Thank you!",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -288,6 +292,10 @@ const dict = {
     topItems: "ყველაზე გაყიდვადი (ფასდაკლებამდე)",
     hoursWorked: "ნამუშევარი საათები",
     staffNow: "ახლა ცვლაში",
+    print: "ბეჭდვა",
+    printReceipt: "ქვითარი",
+    notFiscal: "არ არის ფისკალური ჩეკი",
+    thankYou: "გმადლობთ!",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

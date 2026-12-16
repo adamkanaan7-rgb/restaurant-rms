@@ -77,7 +77,7 @@ async function signOut(page) {
   await page.getByRole("button", { name: /QA Lemonade/ }).click();
   await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor();
   await page.getByRole("button", { name: "Pay" }).click();
-  await page.waitForURL(/\/pos(\?|$)/);
+  await page.waitForURL(/\/receipt$/);
 
   // Report
   await page.goto(B + "/reports");
