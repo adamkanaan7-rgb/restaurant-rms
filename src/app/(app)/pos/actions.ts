@@ -33,7 +33,7 @@ export async function pay(orderId: string, f: FormData) {
   const amount = String(f.get("amount") ?? "").trim().replace(",", ".");
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(amount)) redirect(`/pos/${orderId}?error=${encodeURIComponent("Amount must be like 12.50")}`);
   const closed = await rpc("pay_order", { p_order: orderId, p_method: String(f.get("method")), p_amount: amount }, `/pos/${orderId}`);
-  redirect(closed ? "/pos" : `/pos/${orderId}`);
+  redirect(closed ? `/pos/${orderId}/receipt` : `/pos/${orderId}`); // paid in full: receipt ready to print
 }
 
 export async function voidPayment(orderId: string, f: FormData) {

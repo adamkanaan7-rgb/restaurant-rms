@@ -181,7 +181,7 @@ Known simplifications to revisit:
 
 ## 5. Georgian fiscal receipts
 
-An ordinary printed receipt from this software is **not** a fiscal receipt. In Georgia, sales must be registered through a certified cash register / fiscal device or an approved online provider connected to the Revenue Service (rs.ge). Requirements and approved providers will be researched and confirmed before phase 6; the POS will call a separate `integrations/fiscal` adapter so any approved provider can be plugged in without changing the POS. No tax or legal compliance is claimed until verified.
+An ordinary printed receipt from this software is **not** a fiscal receipt. In Georgia, sales must be registered through a certified cash register / fiscal device or an approved online provider connected to the Revenue Service (rs.ge). Requirements and approved providers will be researched and confirmed before phase 6; the POS will call a separate `integrations/fiscal` adapter so any approved provider can be plugged in without changing the POS. No tax or legal compliance is claimed until verified. Research so far and next steps: `docs/fiscal-georgia.md`. Phase 6 built a printable 80 mm receipt (shown after full payment, also from the order page) marked "Not a fiscal receipt".
 
 ## 6. Backups
 

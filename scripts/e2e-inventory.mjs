@@ -75,7 +75,7 @@ async function signIn(page, email, password) {
     await page.getByTestId("total").filter({ hasText: total }).waitFor();
   }
   await page.getByRole("button", { name: "Pay" }).click();
-  await page.waitForURL(/\/pos(\?|$)/);
+  await page.waitForURL(/\/receipt$/);
   await page.goto(B + "/inventory");
   await row.getByText("2 kg").waitFor(); step("paid order deducted 1.5 kg");
   assert.match(await page.getByTestId("low-stock").innerText(), new RegExp(name)); step("low stock warning shown");

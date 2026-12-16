@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b border-slate-200 bg-white md:w-60 md:shrink-0 md:border-r md:border-b-0">
+      <aside className="print:hidden border-b border-slate-200 bg-white md:w-60 md:shrink-0 md:border-r md:border-b-0">
         <div className="px-4 py-4 text-lg font-semibold">{t.appName}</div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
           {items.map((i) =>
@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </nav>
       </aside>
       <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2">
+        <header className="print:hidden flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2">
           <form action={shift ? clockOut : clockIn} className="mr-auto">
             {shift && <span data-testid="on-shift" className="mr-2 text-sm text-green-700">{t.onShift} {since}</span>}
             <button className={`rounded-lg px-3 py-2 text-sm font-semibold ${shift ? "bg-slate-100 text-slate-700" : "bg-green-600 text-white"}`}>
@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <button className="rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">{t.signOut}</button>
           </form>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
       </div>
     </div>
   );

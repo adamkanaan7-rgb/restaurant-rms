@@ -74,8 +74,11 @@ async function tap(page, name, expectTotal) {
   await page.locator("select[name=method]").selectOption("card");
   await page.locator("input[name=amount]").fill("3,10");
   await page.getByRole("button", { name: "Pay" }).click();
-  await page.waitForURL(B + "/pos");
-  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("card pays the rest, order closed");
+  await page.waitForURL(/\/receipt$/);
+  const receipt = await page.getByTestId("receipt").innerText();
+  assert.match(receipt, /8\.10/); assert.match(receipt, /Not a fiscal receipt/); step("card pays the rest, receipt shown");
+  await page.getByRole("link", { name: /Back/ }).click();
+  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("table free again");
 
   // Takeaway opened by mistake: add, cancel item, cancel order
   await page.getByRole("button", { name: "Takeaway" }).click();
