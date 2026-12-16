@@ -13,7 +13,7 @@ async function signIn(page, email, password) {
   await page.fill("input[name=email]", email);
   await page.fill("input[name=password]", password);
   await page.locator("form button").last().click();
-  await page.waitForURL(B + "/");
+  await page.waitForURL((u) => !u.pathname.startsWith("/login")); // waiters land on /pos, managers on /
 }
 async function tap(page, name, expectTotal) {
   await page.getByRole("button", { name: new RegExp(name) }).click();

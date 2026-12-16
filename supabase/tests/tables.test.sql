@@ -64,3 +64,14 @@ select pg_temp.check(exists (
   select 1 from public.audit_logs where entity = 'restaurant_tables' and action = 'update'
     and actor_id = '00000000-0000-0000-0000-0000000000d1'
     and old_data ->> 'seats' = '4' and new_data ->> 'seats' = '6'), 'seat change audited');
+
+-- Floor plan positions: manager places tables, waiter can't, off-plan values refused
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
+update public.restaurant_tables set pos_x = 25.5, pos_y = 60, shape = 'round' where id = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.expect_denied($$update public.restaurant_tables set pos_x = 120 where id = '00000000-0000-0000-0000-0000000000b1'$$, 'position off the plan');
+select pg_temp.expect_denied($$update public.restaurant_tables set shape = 'star' where id = '00000000-0000-0000-0000-0000000000b1'$$, 'unknown shape');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
+update public.restaurant_tables set pos_x = 1;
+reset role;
+select pg_temp.check((select pos_x = 25.5 and pos_y = 60 and shape = 'round' from public.restaurant_tables where id = '00000000-0000-0000-0000-0000000000b1'), 'manager placed table; waiter could not move it');

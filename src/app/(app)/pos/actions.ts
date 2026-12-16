@@ -19,9 +19,9 @@ export async function openOrder(f: FormData) {
   redirect(`/pos/${id}`);
 }
 
-export async function addItem(orderId: string, productId: string) {
+export async function addItem(orderId: string, productId: string, categoryId: string) {
   await rpc("add_order_item", { p_order: orderId, p_product: productId, p_qty: 1 }, `/pos/${orderId}`);
-  redirect(`/pos/${orderId}`);
+  redirect(`/pos/${orderId}?cat=${categoryId}`); // stay on the same category tab
 }
 
 export async function voidItem(orderId: string, f: FormData) {

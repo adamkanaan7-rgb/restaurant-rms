@@ -4,13 +4,14 @@ import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { openOrder } from "./actions";
 import { gel } from "@/lib/money";
+import { tableSpot } from "@/lib/floor";
 
 export default async function PosPage({ searchParams }: PageProps<"/pos">) {
   await requirePermission("orders.create");
-  const [t, supabase, { error }] = await Promise.all([getDict(), createClient(), searchParams]);
+  const [t, supabase, { error, area }] = await Promise.all([getDict(), createClient(), searchParams]);
   const [{ data: areas }, { data: tables }, { data: busy }, { data: orders }, { data: totals }] = await Promise.all([
     supabase.from("dining_areas").select("id, name").eq("is_active", true).order("sort_order").order("name"),
-    supabase.from("restaurant_tables").select("id, area_id, name, seats").eq("is_active", true).order("name"),
+    supabase.from("restaurant_tables").select("id, area_id, name, seats, shape, pos_x, pos_y").eq("is_active", true).order("name"),
     supabase.rpc("busy_tables"),
     supabase.from("orders").select("id, order_no, table_id").eq("status", "open").order("created_at"),
     supabase.from("order_totals").select("order_id, total"),
@@ -19,10 +20,14 @@ export default async function PosPage({ searchParams }: PageProps<"/pos">) {
   const myOrder = new Map((orders ?? []).map((o) => [o.table_id, o.id]));
   const total = new Map((totals ?? []).map((x) => [x.order_id, x.total]));
   const tableName = new Map((tables ?? []).map((x) => [x.id, x.name]));
-  const tile = "flex h-24 flex-col items-center justify-center rounded-xl text-lg font-semibold ring-1";
+  const areaList = areas ?? [];
+  const shown = areaList.find((a) => a.id === area) ?? areaList[0];
+  // Same size and spot as on the Tables page floor plan editor.
+  const spot = "absolute aspect-square w-[12%]";
+  const tile = "flex flex-col items-center justify-center text-sm font-semibold shadow ring-2 sm:text-lg";
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-6xl space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t.pos}</h1>
         <form action={openOrder}>
@@ -44,34 +49,45 @@ export default async function PosPage({ searchParams }: PageProps<"/pos">) {
         </section>
       )}
 
-      {(areas ?? []).map((a) => (
-        <section key={a.id}>
-          <h2 className="mb-2 font-semibold">{a.name}</h2>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {(tables ?? []).filter((x) => x.area_id === a.id).map((x) => {
-              const mine = myOrder.get(x.id);
-              if (mine) return (
-                <Link key={x.id} href={`/pos/${mine}`} className={`${tile} bg-amber-100 ring-amber-300`}>
-                  {x.name}<span className="text-sm font-normal">{gel(total.get(mine) ?? 0)}</span>
-                </Link>
-              );
-              if (busySet.has(x.id)) return (
-                <div key={x.id} className={`${tile} bg-slate-100 text-slate-400 ring-slate-200`}>
-                  {x.name}<span className="text-sm font-normal">{t.busy}</span>
-                </div>
-              );
-              return (
-                <form key={x.id} action={openOrder}>
-                  <input type="hidden" name="table_id" value={x.id} />
-                  <button className={`${tile} w-full bg-white ring-slate-200 hover:bg-green-50`}>
-                    {x.name}<span className="text-sm font-normal text-slate-500">{x.seats} {t.seats}</span>
-                  </button>
-                </form>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      {areaList.length > 1 && (
+        <nav className="flex flex-wrap gap-2" aria-label={t.areas}>
+          {areaList.map((a) => (
+            <Link key={a.id} href={`/pos?area=${a.id}`}
+              className={`rounded-lg px-5 py-3 text-lg font-semibold ring-1 ring-slate-300 ${a.id === shown?.id ? "bg-slate-900 text-white" : "bg-white"}`}>
+              {a.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {shown && (
+        <div data-testid="floor" className="relative aspect-[16/10] w-full rounded-xl bg-slate-100 ring-1 ring-slate-300">
+          {(tables ?? []).filter((x) => x.area_id === shown.id).map((x, i) => {
+            const { x: left, y: top } = tableSpot(x, i);
+            const mine = myOrder.get(x.id);
+            const look = `${tile} ${x.shape === "round" ? "rounded-full" : "rounded-xl"}`;
+            const style = { left: `${left}%`, top: `${top}%` };
+            if (mine) return (
+              <Link key={x.id} href={`/pos/${mine}`} style={style} className={`${spot} ${look} bg-amber-200 ring-amber-500`}>
+                {x.name}<span className="text-xs font-normal sm:text-sm">{gel(total.get(mine) ?? 0)}</span>
+              </Link>
+            );
+            if (busySet.has(x.id)) return (
+              <div key={x.id} style={style} className={`${spot} ${look} bg-slate-200 text-slate-400 ring-slate-300`}>
+                {x.name}<span className="text-xs font-normal sm:text-sm">{t.busy}</span>
+              </div>
+            );
+            return (
+              <form key={x.id} action={openOrder} style={style} className={spot}>
+                <input type="hidden" name="table_id" value={x.id} />
+                <button className={`h-full w-full ${look} bg-white ring-green-500 hover:bg-green-50`}>
+                  {x.name}<span className="text-xs font-normal text-slate-500 sm:text-sm">{x.seats} {t.seats}</span>
+                </button>
+              </form>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

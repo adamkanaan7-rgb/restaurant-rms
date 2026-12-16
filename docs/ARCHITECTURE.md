@@ -97,9 +97,11 @@ Not built yet: portion sizes (`product_variants`). For now a size is its own pro
 | Table | Purpose |
 |---|---|
 | `dining_areas` | hall, terrace...: name, sort order, active |
-| `restaurant_tables` | area, name/number, seats, active. Never deleted: deactivate. Busy/free comes from open orders |
+| `restaurant_tables` | area, name/number, seats, shape (square/round), `pos_x`/`pos_y` (% of the floor box), active. Never deleted: deactivate. Busy/free comes from open orders |
 
-Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). No drag-and-drop floor plan yet: tables are listed by area.
+Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). Floor plan: on the Tables page a manager drags each table to its place (or arrow keys); the POS shows the same plan per area, colored free / mine (with total) / busy. Tables without a spot get an automatic grid spot (`src/lib/floor.ts`).
+
+Simple waiter mode: staff without the dashboard land straight on the POS (or the kitchen screen); the order page has category tabs and big product buttons.
 
 ### Phase 2c POS tables (built and tested)
 

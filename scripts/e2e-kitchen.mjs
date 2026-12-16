@@ -11,7 +11,7 @@ async function signIn(page, email, password) {
   await page.fill("input[name=email]", email);
   await page.fill("input[name=password]", password);
   await page.locator("form button").last().click();
-  await page.waitForURL(B + "/");
+  await page.waitForURL((u) => !u.pathname.startsWith("/login")); // waiters land on /pos, managers on /
 }
 async function signOut(page) {
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -37,7 +37,7 @@ async function signOut(page) {
   // Waiter orders and sends
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   await page.goto(B + "/kitchen");
-  assert.equal(page.url(), B + "/"); step("waiter cannot open the kitchen screen");
+  assert.equal(page.url(), B + "/pos"); step("waiter cannot open the kitchen screen (sent to POS)");
   await page.goto(B + "/pos");
   await page.getByRole("button", { name: /QA T1/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);

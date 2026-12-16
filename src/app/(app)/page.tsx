@@ -2,9 +2,15 @@ import { getCurrentEmployee } from "@/lib/auth";
 import { getDict, getLocale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { NAV } from "@/lib/nav";
+import { redirect } from "next/navigation";
 
 export default async function HomePage() {
   const [me, t, locale, supabase] = await Promise.all([getCurrentEmployee(), getDict(), getLocale(), createClient()]);
+  // Floor staff go straight to their work screen; the dashboard is for managers.
+  if (!me.permissions.includes("dashboard.view")) {
+    if (me.permissions.includes("orders.create")) redirect("/pos");
+    if (me.permissions.includes("kitchen.view")) redirect("/kitchen");
+  }
   const [{ data: settings }, { data: role }] = await Promise.all([
     supabase.from("restaurant_settings").select("name, timezone").single(),
     supabase.from("roles").select("name_en, name_ka").eq("id", me.role_id).single(),

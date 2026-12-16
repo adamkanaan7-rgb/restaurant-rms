@@ -100,6 +100,12 @@ const dict = {
     cancelled: "CANCELLED",
     kitchenEmpty: "Nothing to cook.",
     minAgo: "min",
+    shape: "Shape",
+    square: "Square",
+    round: "Round",
+    dragHint: "Drag tables to where they stand in the room. Saved when you let go.",
+    floorPlan: "Floor plan",
+    list: "List",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -196,6 +202,12 @@ const dict = {
     cancelled: "გაუქმდა",
     kitchenEmpty: "მოსამზადებელი არაფერია.",
     minAgo: "წთ",
+    shape: "ფორმა",
+    square: "კვადრატი",
+    round: "მრგვალი",
+    dragHint: "გადაათრიეთ მაგიდები იქ, სადაც დარბაზში დგას. ინახება ხელის აშვებისას.",
+    floorPlan: "დარბაზის გეგმა",
+    list: "სია",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
