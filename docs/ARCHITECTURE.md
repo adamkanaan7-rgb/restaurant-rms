@@ -101,6 +101,21 @@ Not built yet: portion sizes (`product_variants`) and extras (`modifier_groups`,
 
 Every active employee reads them; only `tables.manage` changes them (`supabase/tests/tables.test.sql`, `scripts/e2e-tables.mjs`). No drag-and-drop floor plan yet: tables are listed by area.
 
+### Phase 2c POS tables (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `orders` | number, table (none = takeaway), status open → closed / void, who opened, void reason. One open order per table |
+| `order_items` | product, **name and price copied at sale**, quantity, status active / void with reason |
+| `payments` | cash or card, amount, status completed / void with reason |
+| `order_totals` (view) | total and paid, computed from items and payments |
+
+Staff never write these tables directly. Each step is one database function that checks the right, locks the order row and computes the total:
+`open_order`, `add_order_item`, `void_order_item` (orders.void), `pay_order` (payments.take; closes the order when fully paid, refuses overpay), `void_order` (orders.void, or anyone for an empty order), `void_payment` (payments.refund; reopens a closed order), `busy_tables`.
+Waiters see only their own orders; `orders.view_all` (cashier, manager, admin, owner) sees all. Split bill = several payments (e.g. part cash, part card).
+Tests: `supabase/tests/pos.test.sql`, browser `scripts/e2e-pos.mjs`.
+Not built yet: discounts, extras/modifiers, moving or merging tables, split into separate bills, cash change calculator, printed receipt.
+
 ### Planned tables (added in their phase)
 
 | Phase | Tables | Key points |

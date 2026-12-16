@@ -45,7 +45,7 @@ reset role;
 
 -- Waiter reads, cannot change
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
-select pg_temp.check((select count(*) from public.restaurant_tables) = 1, 'waiter reads tables');
+select pg_temp.check((select count(*) from public.restaurant_tables where id = '00000000-0000-0000-0000-0000000000b1') = 1, 'waiter reads tables');
 select pg_temp.expect_denied($$insert into public.dining_areas (name) values ('Hack')$$, 'waiter adds area');
 update public.restaurant_tables set seats = 1;
 reset role;

@@ -1,0 +1,47 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requirePermission } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+// Every POS change is one database function (checks rights, locks the order, computes totals).
+// On error we go back to the page with the message; on success to a clean URL.
+async function rpc(fn: string, args: Record<string, unknown>, back: string) {
+  await requirePermission("orders.create");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+  return data;
+}
+
+export async function openOrder(f: FormData) {
+  const id = await rpc("open_order", { p_table_id: String(f.get("table_id") ?? "") || null }, "/pos");
+  redirect(`/pos/${id}`);
+}
+
+export async function addItem(orderId: string, productId: string) {
+  await rpc("add_order_item", { p_order: orderId, p_product: productId, p_qty: 1 }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function voidItem(orderId: string, f: FormData) {
+  await rpc("void_order_item", { p_item: String(f.get("item_id")), p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function pay(orderId: string, f: FormData) {
+  const amount = String(f.get("amount") ?? "").trim().replace(",", ".");
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(amount)) redirect(`/pos/${orderId}?error=${encodeURIComponent("Amount must be like 12.50")}`);
+  const closed = await rpc("pay_order", { p_order: orderId, p_method: String(f.get("method")), p_amount: amount }, `/pos/${orderId}`);
+  redirect(closed ? "/pos" : `/pos/${orderId}`);
+}
+
+export async function voidPayment(orderId: string, f: FormData) {
+  await rpc("void_payment", { p_payment: String(f.get("payment_id")), p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function voidOrder(orderId: string, f: FormData) {
+  await rpc("void_order", { p_order: orderId, p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect("/pos");
+}

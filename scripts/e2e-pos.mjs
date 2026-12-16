@@ -1,0 +1,90 @@
+// POS browser test against a running app (npm run build && npm start) and the real Supabase project.
+// Same QA accounts and env vars as e2e-phase1.mjs. Needs QA menu/table rows first (as database owner):
+//   area 'QA Hall' with table 'QA T1'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50.
+// Remove afterwards: QA orders (items, payments), then the QA rows.
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+import assert from "node:assert";
+const B = "http://localhost:3000";
+const step = (m) => console.log("PASS", m);
+
+async function signIn(page, email, password) {
+  await page.goto(B + "/login");
+  await page.fill("input[name=email]", email);
+  await page.fill("input[name=password]", password);
+  await page.locator("form button").last().click();
+  await page.waitForURL(B + "/");
+}
+const total = (page) => page.getByTestId("total").innerText();
+async function tap(page, name, expectTotal) {
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await page.getByTestId("total").filter({ hasText: expectTotal }).waitFor();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext();
+  await ctx.addCookies([{ name: "locale", value: "en", url: B }]);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  // Waiter takes the order
+  await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
+  await page.getByRole("link", { name: "POS / Cashier" }).click();
+  await page.getByRole("button", { name: /QA T1/ }).click();
+  await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
+  step("waiter opened table QA T1");
+  await tap(page, "QA Khinkali", "1.20");
+  await tap(page, "QA Khinkali", "2.40");
+  await tap(page, "QA Khinkali", "3.60");
+  await tap(page, "QA Lemonade", "8.10");
+  assert.match(await page.locator("main aside").innerText(), /3 × QA Khinkali/); step("3 × khinkali on one line, total 8.10");
+  assert.equal(await page.getByRole("button", { name: "Pay" }).count(), 0, "waiter should not see Pay");
+  assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
+  step("waiter cannot pay or cancel items");
+  await page.getByRole("link", { name: /Back/ }).click();
+  await page.getByRole("link", { name: /QA T1/ }).first().waitFor(); step("table shows as open order");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login$/);
+
+  // Owner (cashier rights) takes split payment
+  await signIn(page, "qa-owner@rms-test.invalid", process.env.QA_OWNER_PASSWORD);
+  await page.goto(B + "/pos");
+  await page.getByRole("link", { name: /QA T1 · 8.10/ }).click();
+  await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
+  await page.locator("select[name=method]").selectOption("cash");
+  await page.locator("input[name=amount]").fill("5");
+  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByTestId("due").filter({ hasText: "3.10" }).waitFor(); step("part cash payment 5.00, 3.10 left");
+
+  await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("test");
+  await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
+  await page.locator("p[role=alert]").waitFor();
+  assert.match(await page.locator("p[role=alert]").innerText(), /More is already paid/); step("cancel below paid amount refused");
+
+  await page.locator("input[name=amount]").fill("4");
+  await page.getByRole("button", { name: "Pay" }).click();
+  await page.locator("p[role=alert]").filter({ hasText: "more than due" }).waitFor(); step("overpay refused");
+
+  await page.locator("select[name=method]").selectOption("card");
+  await page.locator("input[name=amount]").fill("3,10");
+  await page.getByRole("button", { name: "Pay" }).click();
+  await page.waitForURL(B + "/pos");
+  await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("card pays the rest, order closed, table free again");
+
+  // Takeaway opened by mistake: add, cancel item, cancel order
+  await page.getByRole("button", { name: "Takeaway" }).click();
+  await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
+  await tap(page, "QA Lemonade", "4.50");
+  await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("wrong item");
+  await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
+  await page.getByTestId("total").filter({ hasText: "0.00" }).waitFor();
+  assert.match(await page.locator("main aside").innerText(), /Cancelled: wrong item/); step("item cancelled with reason, still listed");
+  await page.locator("form", { has: page.getByRole("button", { name: "Cancel order" }) }).locator("input[name=reason]").fill("test order");
+  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.waitForURL(B + "/pos"); step("takeaway order cancelled");
+
+  assert.deepEqual(errors, []); step("no browser errors");
+  await browser.close();
+})().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePermission } from "@/lib/auth";
+import { getDict } from "@/lib/i18n";
+import { createClient } from "@/lib/supabase/server";
+import { addItem, pay, voidItem, voidOrder, voidPayment } from "../actions";
+import { gel } from "@/lib/money";
+
+const input = "rounded-lg border border-slate-300 bg-white px-3";
+const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-100";
+
+export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
+  const me = await requirePermission("orders.create");
+  const [t, supabase, { id }, { error }] = await Promise.all([getDict(), createClient(), params, searchParams]);
+  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }] = await Promise.all([
+    supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
+    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason").eq("order_id", id).order("created_at"),
+    supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
+    supabase.from("order_totals").select("total, paid").eq("order_id", id).maybeSingle(),
+    supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("products").select("id, category_id, name, price").eq("is_active", true).order("name"),
+  ]);
+  if (!order) notFound();
+
+  const open = order.status === "open";
+  const can = (p: string) => me.permissions.includes(p);
+  const total = Number(totals?.total ?? 0), paid = Number(totals?.paid ?? 0), due = total - paid;
+  const table = (order.restaurant_tables as unknown as { name: string } | null)?.name;
+
+  return (
+    <div className="grid max-w-6xl gap-6 lg:grid-cols-[1fr_24rem]">
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Link href="/pos" className={smallBtn}>← {t.back}</Link>
+          <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? t.takeaway}</h1>
+          {!open && <span className="rounded bg-slate-200 px-2 py-1 text-sm">{order.status === "closed" ? t.closed : t.voided}</span>}
+        </div>
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {open && (cats ?? []).map((c) => (
+          <section key={c.id}>
+            <h2 className="mb-2 font-semibold">{c.name}</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              {(products ?? []).filter((p) => p.category_id === c.id).map((p) => (
+                <form key={p.id} action={addItem.bind(null, order.id, p.id)}>
+                  <button className="flex h-20 w-full flex-col items-center justify-center rounded-xl bg-white p-2 text-center font-medium ring-1 ring-slate-200 hover:bg-green-50">
+                    {p.name}<span className="text-sm text-slate-500">{gel(p.price)}</span>
+                  </button>
+                </form>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <aside className="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:self-start">
+        <ul className="divide-y divide-slate-100">
+          {(items ?? []).length === 0 && <li className="py-2 text-slate-500">{t.noItems}</li>}
+          {(items ?? []).map((i) => (
+            <li key={i.id} className="space-y-1 py-2">
+              <div className={`flex justify-between gap-2 ${i.status === "void" ? "text-slate-400 line-through" : ""}`}>
+                <span>{i.quantity} × {i.name}</span><span>{gel(Number(i.unit_price) * i.quantity)}</span>
+              </div>
+              {i.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {i.void_reason}</p>}
+              {open && i.status === "active" && can("orders.void") && (
+                <form action={voidItem.bind(null, order.id)} className="flex gap-2">
+                  <input type="hidden" name="item_id" value={i.id} />
+                  <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
+                  <button className={`${smallBtn} min-h-9`}>{t.void}</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <dl className="space-y-1 border-t border-slate-200 pt-3">
+          <div className="flex justify-between text-lg font-semibold"><dt>{t.total}</dt><dd data-testid="total">{gel(total)}</dd></div>
+          <div className="flex justify-between text-slate-600"><dt>{t.paid}</dt><dd>{gel(paid)}</dd></div>
+          <div className="flex justify-between font-semibold"><dt>{t.due}</dt><dd data-testid="due">{gel(due)}</dd></div>
+        </dl>
+
+        {open && due > 0 && can("payments.take") && (
+          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="method" className={input} aria-label={t.method}>
+              <option value="cash">{t.cash}</option>
+              <option value="card">{t.card}</option>
+            </select>
+            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.amount} />
+            <button className="flex-1 rounded-lg bg-green-700 px-4 font-semibold text-white">{t.pay}</button>
+          </form>
+        )}
+
+        {(payments ?? []).length > 0 && (
+          <ul className="space-y-2 border-t border-slate-200 pt-3 text-sm">
+            {(payments ?? []).map((p) => (
+              <li key={p.id} className="space-y-1">
+                <div className={`flex justify-between ${p.status === "void" ? "text-slate-400 line-through" : ""}`}>
+                  <span>{p.method === "cash" ? t.cash : t.card}</span><span>{gel(p.amount)}</span>
+                </div>
+                {p.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {p.void_reason}</p>}
+                {p.status === "completed" && order.status !== "void" && can("payments.refund") && (
+                  <form action={voidPayment.bind(null, order.id)} className="flex gap-2">
+                    <input type="hidden" name="payment_id" value={p.id} />
+                    <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1`} />
+                    <button className={`${smallBtn} min-h-9`}>{t.void}</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {open && paid === 0 && (can("orders.void") || !(items ?? []).some((i) => i.status === "active")) && (
+          <form action={voidOrder.bind(null, order.id)} className="flex gap-2 border-t border-slate-200 pt-3">
+            <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
+            <button className={`${smallBtn} min-h-9 text-red-700`}>{t.voidOrder}</button>
+          </form>
+        )}
+      </aside>
+    </div>
+  );
+}
