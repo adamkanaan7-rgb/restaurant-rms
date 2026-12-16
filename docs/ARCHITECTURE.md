@@ -82,6 +82,16 @@ you cannot grant a right you don't have; deactivated staff lose all rights insta
 
 Supabase `auth.users` keeps email and password hash; we store no other personal data than name and an optional phone.
 
+### Phase 2a menu tables (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `menu_categories` | name, sort order, active |
+| `products` | category, name, price (GEL, VAT included), active. Never deleted: deactivate |
+
+Every active employee reads the menu; only `menu.manage` changes it; price changes are audited (`supabase/tests/menu.test.sql`, browser test `scripts/e2e-menu.mjs`).
+Not built yet: portion sizes (`product_variants`) and extras (`modifier_groups`, `modifiers`). For now a size is its own product (e.g. "Adjaruli large").
+
 ### Planned tables (added in their phase)
 
 | Phase | Tables | Key points |
