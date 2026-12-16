@@ -3,7 +3,8 @@
 //   QA_OWNER_PASSWORD=... QA_WAITER_PASSWORD=... node scripts/e2e-phase1.mjs
 // It changes the QA waiter (role -> cashier, inactive); reset afterwards in SQL:
 //   update employees set role_id='waiter', is_active=true where full_name='QA Test Waiter';
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright"); // require() so a globally installed Playwright is found too
 import assert from "node:assert";
 const pw = { owner: process.env.QA_OWNER_PASSWORD, waiter: process.env.QA_WAITER_PASSWORD };
 const B = "http://localhost:3000";
