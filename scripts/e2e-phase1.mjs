@@ -1,10 +1,10 @@
 // Phase 1 browser test against a running app (npm run build && npm start) and the real Supabase project.
 // Needs Playwright installed and the QA accounts. Passwords come from env vars, never from this file:
-//   QA_OWNER_PASSWORD=... QA_WAITER_PASSWORD=... node scripts/e2e-phase1.cjs
+//   QA_OWNER_PASSWORD=... QA_WAITER_PASSWORD=... node scripts/e2e-phase1.mjs
 // It changes the QA waiter (role -> cashier, inactive); reset afterwards in SQL:
 //   update employees set role_id='waiter', is_active=true where full_name='QA Test Waiter';
-const { chromium } = require("playwright");
-const assert = require("assert");
+import { chromium } from "playwright";
+import assert from "node:assert";
 const pw = { owner: process.env.QA_OWNER_PASSWORD, waiter: process.env.QA_WAITER_PASSWORD };
 const B = "http://localhost:3000";
 const OWNER = "qa-owner@rms-test.invalid", WAITER = "qa-waiter@rms-test.invalid";
