@@ -1,0 +1,117 @@
+# Restaurant Management System: Architecture
+
+Plain-language overview of how the system is built and why. Updated as each phase lands.
+
+## 1. The three pieces and how they talk
+
+```
+ Tablet / PC / phone / kitchen screen  (browser)
+        │  HTTPS
+        ▼
+ Next.js app  (hosted on Vercel)          ← screens + server actions
+        │  Supabase client, acting AS the signed-in employee
+        ▼
+ Supabase  (hosted PostgreSQL + Auth + Realtime, EU region)
+   • Auth: logins and sessions
+   • PostgreSQL: all data, plus the rules (RLS) on who may read/change what
+   • Realtime: pushes new orders to the kitchen screen instantly (phase 3)
+```
+
+- **Frontend (what staff see)**: React pages rendered by Next.js. Buttons submit to *server actions*, small functions that run on the server, never in the browser.
+- **Backend**: those server actions plus the database itself. Business rules that protect money and stock (totals, payments, stock deductions) live **inside the database** as SQL functions that run in a single transaction. That way two tablets pressing "pay" at the same moment cannot both succeed, and no screen can skip a rule.
+- **Database security (RLS)**: every table has row-level security. Each query runs as the logged-in employee, and PostgreSQL itself refuses anything their role doesn't allow. Hiding a button in the UI is convenience; the database is the real lock.
+- **Secret key**: the Supabase *secret* key (full access) is used only on the server, only to create logins. A `server-only` import makes the build fail if it ever ends up in browser code. It lives in `.env.local` / Vercel settings, never in Git.
+
+## 2. Folder structure
+
+```
+restaurant-rms/
+├─ src/
+│  ├─ app/                    screens (one folder per URL)
+│  │  ├─ login/               sign-in page
+│  │  ├─ (app)/               everything behind login, with the sidebar layout
+│  │  │  ├─ page.tsx          home / dashboard
+│  │  │  ├─ employees/        employee management
+│  │  │  └─ pos/ menu/ kitchen/ inventory/ expenses/ reports/   (added phase by phase)
+│  │  └─ actions.ts           sign in/out, language switch
+│  ├─ lib/
+│  │  ├─ supabase/            database clients (server.ts = as employee, admin.ts = secret key)
+│  │  ├─ auth.ts              current employee + permission checks
+│  │  ├─ i18n.ts              Georgian / English texts
+│  │  └─ nav.ts               sidebar menu
+│  └─ proxy.ts                runs before each page: refresh session, redirect to login
+├─ supabase/
+│  ├─ migrations/             database changes, numbered, applied in order (never edited after release)
+│  └─ tests/                  database security tests
+├─ scripts/                   one-off tools (create first owner, run DB tests)
+├─ integrations/fiscal/       (later) adapter to a certified Georgian fiscal provider
+└─ docs/                      this file and other notes
+```
+
+A new module = a new folder under `src/app/(app)/` + a new migration + its tests. Nothing else has to move.
+
+## 3. Database design
+
+Rules applied to every table:
+
+| Rule | How |
+|---|---|
+| Money is exact | `numeric(12,2)` in GEL, never floating point |
+| Time zone | stored as `timestamptz` (UTC); displayed and grouped by `restaurant_settings.timezone` (Asia/Tbilisi). A "business day" is computed in that zone |
+| Nothing financial disappears | no DELETE on orders, payments, stock movements, expenses; they get `status = void/cancelled` with reason, who and when |
+| Audit trail | a trigger writes every insert/update/delete on sensitive tables to `audit_logs` (who, when, before, after). The audit log itself cannot be edited or deleted, even by the database owner |
+| No overwrites between devices | money/stock changes run as single database functions with row locks; editable records carry a `version` number so a stale tablet's save is rejected instead of silently overwriting |
+| No double stock deduction | stock is deducted by one function per paid order, guarded by a unique constraint on (order, movement type): a second attempt is refused by the database |
+| Prices frozen at sale | `order_items` copies name, unit price and tax at the moment of ordering |
+
+### Phase 1 tables (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `restaurant_settings` | name, timezone, currency (GEL), default language. One row |
+| `roles` | owner, admin, manager, cashier, waiter, kitchen, each with a rank |
+| `permissions` | fine-grained rights, e.g. `orders.discount`, `payments.refund` |
+| `role_permissions` | which rights each role has by default |
+| `employees` | one per login: name, role, phone, language, active. Linked to Supabase `auth.users`. Deactivated, never deleted |
+| `employee_permission_overrides` | individual rights added/removed for one person |
+| `audit_logs` | append-only history |
+
+Security rules enforced by the database (see `supabase/tests/foundation.test.sql`):
+nobody changes their own role, status or permissions; you manage only people ranked below you (owners manage anyone);
+you cannot grant a right you don't have; deactivated staff lose all rights instantly; visitors who aren't signed in see nothing.
+
+Supabase `auth.users` keeps email and password hash; we store no other personal data than name and an optional phone.
+
+### Planned tables (added in their phase)
+
+| Phase | Tables | Key points |
+|---|---|---|
+| 2 Menu, tables, POS | `menu_categories`, `products`, `product_variants` (portion sizes), `modifier_groups`, `modifiers` (extras), `product_modifier_groups`, `dining_areas`, `restaurant_tables`, `orders`, `order_items`, `order_item_modifiers`, `order_discounts`, `payments` | `orders.status`: open → closed / void. `payments.status`: completed / void, method cash/card. A bill split = several payments or child orders linked by `split_from_order_id`. Transfers/merges are logged order events. Totals are computed by a DB function, never trusted from the browser |
+| 3 Kitchen | `kitchen_stations`, `products.station_id`, `kitchen_tickets`, `kitchen_ticket_items` (status: new → preparing → ready → served, with timestamps) | Each item routes to its product's station; stations see only their own tickets. Realtime subscription per station |
+| 4 Inventory | `units`, `ingredients`, `suppliers`, `purchases`, `purchase_items`, `recipes`, `recipe_ingredients`, `inventory_movements` (type: purchase, sale, waste, transfer, count_adjustment), `stock_counts`, `stock_count_items` | Current stock = sum of movements (one source of truth). Sale deductions created once per paid order, unique-protected. Theoretical vs counted stock report |
+| 5 Money and people | `expense_categories`, `expenses`, `employee_shifts` (clock in/out) | Reports read only recorded payments/expenses. Revenue, expenses, gross and net profit shown separately |
+| 6 Hardware, fiscal | `fiscal_documents` (link order → fiscal receipt id/status from provider) | See section 5 |
+
+## 4. Phase 1 milestone: "A working, secure shell"
+
+Done when:
+1. Staff can sign in and out (email + password) in Georgian or English. ✔ built
+2. Each role sees only its own menu items, and the database refuses anything outside the role. ✔ built, database tested
+3. Owner/admin can add employees, change roles, deactivate them. ✔ built
+4. Every change to staff and rights is in the audit log. ✔ built, tested
+5. Home dashboard shows date in restaurant time, the employee's role and available modules. ✔ built
+6. Running against a real Supabase project, tested end to end in a browser. ⏳ waiting on Supabase
+7. Deployed to Vercel for testing on a tablet. ⏳ after 6
+
+Known simplifications to revisit:
+- Login is email + password. Waiters on a shared tablet may prefer a quick PIN; proposed for phase 2 once the POS flow is clear.
+- Individual permission overrides exist in the database but have no screen yet.
+- Offline mode is **not** implemented. If the internet drops, the app shows an error and nothing half-saved is kept; work resumes when the connection returns.
+
+## 5. Georgian fiscal receipts
+
+An ordinary printed receipt from this software is **not** a fiscal receipt. In Georgia, sales must be registered through a certified cash register / fiscal device or an approved online provider connected to the Revenue Service (rs.ge). Requirements and approved providers will be researched and confirmed before phase 6; the POS will call a separate `integrations/fiscal` adapter so any approved provider can be plugged in without changing the POS. No tax or legal compliance is claimed until verified.
+
+## 6. Backups
+
+Supabase includes daily backups on paid plans, not on the free plan (check supabase.com/pricing for current terms). Before real use, upgrade to Pro or set up a scheduled `pg_dump` to storage we control.
