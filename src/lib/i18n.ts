@@ -39,6 +39,11 @@ const dict = {
     deactivate: "Deactivate",
     activate: "Activate",
     you: "you",
+    changePassword: "Change password",
+    newPassword: "New password (min. 10 characters)",
+    repeatPassword: "Repeat new password",
+    passwordsDiffer: "Passwords do not match.",
+    passwordTooShort: "Password must be at least 10 characters.",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -74,6 +79,11 @@ const dict = {
     deactivate: "დეაქტივაცია",
     activate: "აქტივაცია",
     you: "თქვენ",
+    changePassword: "პაროლის შეცვლა",
+    newPassword: "ახალი პაროლი (მინ. 10 სიმბოლო)",
+    repeatPassword: "გაიმეორეთ ახალი პაროლი",
+    passwordsDiffer: "პაროლები არ ემთხვევა.",
+    passwordTooShort: "პაროლი უნდა იყოს მინიმუმ 10 სიმბოლო.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
