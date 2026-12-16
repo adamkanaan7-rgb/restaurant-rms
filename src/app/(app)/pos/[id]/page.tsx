@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { addItem, pay, voidItem, voidOrder, voidPayment } from "../actions";
+import { addItem, pay, removeDiscount, setDiscount, voidItem, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -12,13 +12,14 @@ const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium ho
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
   const [t, supabase, { id }, { error }] = await Promise.all([getDict(), createClient(), params, searchParams]);
-  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }] = await Promise.all([
+  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
     supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
-    supabase.from("order_totals").select("total, paid").eq("order_id", id).maybeSingle(),
+    supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
     supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("products").select("id, category_id, name, price").eq("is_active", true).order("name"),
+    supabase.from("order_discounts").select("kind, value, reason").eq("order_id", id).eq("status", "active").maybeSingle(),
   ]);
   if (!order) notFound();
 
@@ -73,10 +74,34 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         </ul>
 
         <dl className="space-y-1 border-t border-slate-200 pt-3">
+          {discount && <>
+            <div className="flex justify-between text-slate-600"><dt>{t.subtotal}</dt><dd>{gel(totals?.subtotal ?? 0)}</dd></div>
+            <div className="flex justify-between text-green-700">
+              <dt>{t.discount} {discount.kind === "percent" ? `${Number(discount.value)}%` : ""} · {discount.reason}</dt>
+              <dd data-testid="discount">−{gel(totals?.discount ?? 0)}</dd>
+            </div>
+          </>}
           <div className="flex justify-between text-lg font-semibold"><dt>{t.total}</dt><dd data-testid="total">{gel(total)}</dd></div>
           <div className="flex justify-between text-slate-600"><dt>{t.paid}</dt><dd>{gel(paid)}</dd></div>
           <div className="flex justify-between font-semibold"><dt>{t.due}</dt><dd data-testid="due">{gel(due)}</dd></div>
         </dl>
+
+        {open && can("orders.discount") && (discount ? (
+          <form action={removeDiscount.bind(null, order.id)} className="flex gap-2">
+            <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
+            <button className={`${smallBtn} min-h-9`}>{t.removeDiscount}</button>
+          </form>
+        ) : (
+          <form action={setDiscount.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="kind" className={`${input} min-h-9`} aria-label={t.discount}>
+              <option value="percent">%</option>
+              <option value="amount">₾</option>
+            </select>
+            <input name="value" required inputMode="decimal" placeholder={t.discount} className={`${input} min-h-9 w-24`} />
+            <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
+            <button className={`${smallBtn} min-h-9`}>{t.applyDiscount}</button>
+          </form>
+        ))}
 
         {open && due > 0 && can("payments.take") && (
           <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">

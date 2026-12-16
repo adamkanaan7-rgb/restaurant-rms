@@ -1,7 +1,7 @@
 // POS browser test against a running app (npm run build && npm start) and the real Supabase project.
 // Same QA accounts and env vars as e2e-phase1.mjs. Needs QA menu/table rows first (as database owner):
 //   area 'QA Hall' with table 'QA T1'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50.
-// Remove afterwards: QA orders (items, payments), then the QA rows.
+// Remove afterwards: QA orders (discounts, items, payments), then the QA rows.
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
@@ -15,7 +15,6 @@ async function signIn(page, email, password) {
   await page.locator("form button").last().click();
   await page.waitForURL(B + "/");
 }
-const total = (page) => page.getByTestId("total").innerText();
 async function tap(page, name, expectTotal) {
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.getByTestId("total").filter({ hasText: expectTotal }).waitFor();
@@ -42,7 +41,8 @@ async function tap(page, name, expectTotal) {
   assert.match(await page.locator("main aside").innerText(), /3 × QA Khinkali/); step("3 × khinkali on one line, total 8.10");
   assert.equal(await page.getByRole("button", { name: "Pay" }).count(), 0, "waiter should not see Pay");
   assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
-  step("waiter cannot pay or cancel items");
+  assert.equal(await page.getByRole("button", { name: "Apply discount" }).count(), 0, "waiter should not give discounts");
+  step("waiter cannot pay, cancel items or give discounts");
   await page.getByRole("link", { name: /Back/ }).click();
   await page.getByRole("link", { name: /QA T1/ }).first().waitFor(); step("table shows as open order");
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -77,6 +77,17 @@ async function tap(page, name, expectTotal) {
   await page.getByRole("button", { name: "Takeaway" }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   await tap(page, "QA Lemonade", "4.50");
+  const discForm = page.locator("form", { has: page.getByRole("button", { name: "Apply discount" }) });
+  await discForm.locator("select[name=kind]").selectOption("percent");
+  await discForm.locator("input[name=value]").fill("10");
+  await discForm.locator("input[name=reason]").fill("regular guest");
+  await discForm.getByRole("button").click();
+  await page.getByTestId("total").filter({ hasText: "4.05" }).waitFor();
+  assert.match(await page.getByTestId("discount").innerText(), /0\.45/); step("10% discount: 4.50 - 0.45 = 4.05");
+  const rmForm = page.locator("form", { has: page.getByRole("button", { name: "Remove discount" }) });
+  await rmForm.locator("input[name=reason]").fill("test");
+  await rmForm.getByRole("button").click();
+  await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor(); step("discount removed");
   await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("wrong item");
   await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
   await page.getByTestId("total").filter({ hasText: "0.00" }).waitFor();

@@ -45,3 +45,15 @@ export async function voidOrder(orderId: string, f: FormData) {
   await rpc("void_order", { p_order: orderId, p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
   redirect("/pos");
 }
+
+export async function setDiscount(orderId: string, f: FormData) {
+  const value = String(f.get("value") ?? "").trim().replace(",", ".");
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(value)) redirect(`/pos/${orderId}?error=${encodeURIComponent("Discount must be like 10 or 5.50")}`);
+  await rpc("set_discount", { p_order: orderId, p_kind: String(f.get("kind")), p_value: value, p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function removeDiscount(orderId: string, f: FormData) {
+  await rpc("remove_discount", { p_order: orderId, p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}

@@ -114,7 +114,8 @@ Staff never write these tables directly. Each step is one database function that
 `open_order`, `add_order_item`, `void_order_item` (orders.void), `pay_order` (payments.take; closes the order when fully paid, refuses overpay), `void_order` (orders.void, or anyone for an empty order), `void_payment` (payments.refund; reopens a closed order), `busy_tables`.
 Waiters see only their own orders; `orders.view_all` (cashier, manager, admin, owner) sees all. Split bill = several payments (e.g. part cash, part card).
 Tests: `supabase/tests/pos.test.sql`, browser `scripts/e2e-pos.mjs`.
-Not built yet: discounts, extras/modifiers, moving or merging tables, split into separate bills, cash change calculator, printed receipt.
+Discounts (`order_discounts`): one active per order, percent or fixed ₾, with reason, needs `orders.discount` (manager+). Total = items − discount; a fixed discount never exceeds the items; a discount can't push the total below what is already paid. Replace/remove = old row voided. Tests: `supabase/tests/pos_discounts.test.sql`.
+Not built yet: extras/modifiers, moving or merging tables, split into separate bills, cash change calculator, printed receipt.
 
 ### Planned tables (added in their phase)
 
