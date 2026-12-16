@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCurrentEmployee } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { NAV } from "@/lib/nav";
@@ -28,7 +29,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
       <div className="flex flex-1 flex-col">
         <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2">
-          <span className="text-sm text-slate-600">{me.full_name}</span>
+          <Link href="/account" className="rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-100">{me.full_name}</Link>
           <LocaleSwitch />
           <form action={signOut}>
             <button className="rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">{t.signOut}</button>
