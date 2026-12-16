@@ -143,6 +143,16 @@ The kitchen screen (`/kitchen`, station filter) refreshes every 5 seconds (short
 
 `move_stock` records buy/waste/count (inventory.manage). Sales: a trigger on `orders.status` makes an order's sale movements match its active items x recipe when closed, and zero when reopened or void. It writes only the difference, so stock is never deducted twice, and a refund + change + re-pay ends right. Not built: suppliers, stock used by extras, cost reports (phase 5). Tests: `supabase/tests/pos_stock.test.sql`, `scripts/e2e-inventory.mjs`.
 
+### Phase 5 money and people (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `expense_categories` | rent, salaries, utilities... (expenses.manage) |
+| `expenses` | category, date (not in the future), amount, cash/card/bank, note. Insert only as yourself; never edited or deleted, `void_expense` cancels with reason |
+| `employee_shifts` | clock in/out. One open shift per person. Everyone uses the Start/End shift button in the header; a manager (shifts.manage) can end someone's shift on Reports |
+
+`money_report(from, to)` (reports.view) returns revenue (completed payments, cash/card), paid orders, expenses by category, goods cost (stock sold x average purchase price, an estimate), top items, hours worked. Days are Tbilisi days. The page shows gross profit = revenue - goods cost and net = gross - expenses. The home page shows today's numbers. Tests: `supabase/tests/pos_money.test.sql`, `scripts/e2e-money.mjs`.
+
 ### Planned tables (added in their phase)
 
 | Phase | Tables | Key points |

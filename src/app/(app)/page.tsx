@@ -3,6 +3,8 @@ import { getDict, getLocale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { NAV } from "@/lib/nav";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { gel, today as todayDate } from "@/lib/money";
 
 export default async function HomePage() {
   const [me, t, locale, supabase] = await Promise.all([getCurrentEmployee(), getDict(), getLocale(), createClient()]);
@@ -11,10 +13,13 @@ export default async function HomePage() {
     if (me.permissions.includes("orders.create")) redirect("/pos");
     if (me.permissions.includes("kitchen.view")) redirect("/kitchen");
   }
-  const [{ data: settings }, { data: role }] = await Promise.all([
+  const d = todayDate();
+  const [{ data: settings }, { data: role }, { data: report }] = await Promise.all([
     supabase.from("restaurant_settings").select("name, timezone").single(),
     supabase.from("roles").select("name_en, name_ka").eq("id", me.role_id).single(),
+    me.permissions.includes("reports.view") ? supabase.rpc("money_report", { p_from: d, p_to: d }) : Promise.resolve({ data: null }),
   ]);
+  const r = report as { revenue: number; orders: number; expenses: number } | null;
   const today = new Intl.DateTimeFormat(locale === "ka" ? "ka-GE" : "en-GB", {
     dateStyle: "full",
     timeZone: settings?.timezone ?? "Asia/Tbilisi",
@@ -29,10 +34,12 @@ export default async function HomePage() {
         <p className="text-slate-600">{locale === "ka" ? role?.name_ka : role?.name_en}</p>
       </div>
 
-      {me.permissions.includes("dashboard.view") && (
-        <section className="rounded-xl bg-white p-5 ring-1 ring-slate-200">
-          <p className="text-slate-600">{t.noSalesYet}</p>
-        </section>
+      {r && (
+        <Link href="/reports" data-testid="today-numbers" className="grid grid-cols-3 gap-3 rounded-xl bg-white p-5 ring-1 ring-slate-200 hover:ring-slate-400">
+          <div><div className="text-sm text-slate-500">{t.revenue}</div><div className="text-2xl font-semibold">{gel(r.revenue)}</div></div>
+          <div><div className="text-sm text-slate-500">{t.ordersCount}</div><div className="text-2xl font-semibold">{r.orders}</div></div>
+          <div><div className="text-sm text-slate-500">{t.expenses}</div><div className="text-2xl font-semibold">{gel(r.expenses)}</div></div>
+        </Link>
       )}
 
       <section>
