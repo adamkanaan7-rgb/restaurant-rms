@@ -7,7 +7,7 @@ export const NAV: { href: string; label: keyof Dict; permission?: string; phase?
   { href: "/tables", label: "tables", permission: "tables.manage" },
   { href: "/menu", label: "menu", permission: "menu.manage" },
   { href: "/kitchen", label: "kitchen", permission: "kitchen.view" },
-  { href: "/inventory", label: "inventory", permission: "inventory.view", phase: 4 },
+  { href: "/inventory", label: "inventory", permission: "inventory.view" },
   { href: "/expenses", label: "expenses", permission: "expenses.view", phase: 5 },
   { href: "/reports", label: "reports", permission: "reports.view", phase: 5 },
   { href: "/employees", label: "employees", permission: "employees.view" },
