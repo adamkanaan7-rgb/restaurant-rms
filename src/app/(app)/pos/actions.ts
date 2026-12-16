@@ -72,3 +72,8 @@ export async function voidModifier(orderId: string, f: FormData) {
   await rpc("void_item_modifier", { p_item_modifier: String(f.get("id")), p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
   redirect(`/pos/${orderId}`);
 }
+
+export async function sendToKitchen(orderId: string) {
+  await rpc("send_to_kitchen", { p_order: orderId }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}

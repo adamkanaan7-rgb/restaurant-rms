@@ -61,8 +61,8 @@ async function signIn(page, email, password) {
   await page.waitForTimeout(1000);
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40", "price jumped back after save");
   await prod.locator("input[name=is_active]").uncheck();
-  await prod.getByRole("button", { name: "Save" }).click();
-  await page.waitForLoadState("networkidle"); // "Saved." is still on screen from the price save, so wait for the request itself
+  // "Saved." is still on screen from the previous save, so wait for this save's own request to finish
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), prod.getByRole("button", { name: "Save" }).click()]);
   await page.reload();
   assert.equal(await prod.locator("input[name=price]").inputValue(), "13.40");
   assert.equal(await prod.locator("input[name=is_active]").isChecked(), false); step("price edit and deactivate saved after reload");

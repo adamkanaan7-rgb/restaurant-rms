@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { saveCategory, saveModifier, saveProduct } from "./actions";
+import { saveCategory, saveModifier, saveProduct, saveStation } from "./actions";
 import { SaveForm } from "../save-form";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -10,11 +10,13 @@ const row = "flex flex-wrap items-center gap-2";
 export default async function MenuPage() {
   await requirePermission("menu.manage");
   const [t, supabase] = await Promise.all([getDict(), createClient()]);
-  const [{ data: categories }, { data: products }, { data: modifiers }] = await Promise.all([
+  const [{ data: categories }, { data: products }, { data: modifiers }, { data: stations }] = await Promise.all([
     supabase.from("menu_categories").select("id, name, sort_order, is_active").order("sort_order").order("name"),
-    supabase.from("products").select("id, category_id, name, price, is_active").order("name"),
+    supabase.from("products").select("id, category_id, name, price, is_active, station_id").order("name"),
     supabase.from("modifiers").select("id, category_id, name, price, is_active").order("name"),
+    supabase.from("kitchen_stations").select("id, name, is_active").order("name"),
   ]);
+  const activeStations = (stations ?? []).filter((s) => s.is_active);
   const cats = categories ?? [];
 
   // Uncontrolled inputs carry key={saved value}: React resets forms after submit, so remount to show what was saved.
@@ -29,9 +31,31 @@ export default async function MenuPage() {
     </select>
   );
 
+  // New products default to the first station; "" = not sent to the kitchen.
+  const stationSelect = (value?: string | null) => (
+    <select key={value ?? "none"} name="station_id" defaultValue={value === undefined ? activeStations[0]?.id ?? "" : value ?? ""} className={input} aria-label={t.station}>
+      <option value="">{t.noKitchen}</option>
+      {activeStations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>
+  );
+
   return (
     <div className="max-w-5xl space-y-6">
       <h1 className="text-2xl font-semibold">{t.menu}</h1>
+
+      <section className="space-y-3 rounded-xl bg-white p-5 ring-1 ring-slate-200">
+        <h2 className="font-semibold">{t.stations}</h2>
+        {(stations ?? []).map((s) => (
+          <SaveForm key={s.id} action={saveStation} label={t.save} saved={t.saved} className={row}>
+            <input type="hidden" name="id" value={s.id} />
+            <input key={s.name} name="name" defaultValue={s.name} required maxLength={80} className={input} aria-label={t.itemName} />
+            {activeBox(s.is_active)}
+          </SaveForm>
+        ))}
+        <SaveForm action={saveStation} label={t.addStation} saved={t.saved} className={`${row} border-t border-slate-100 pt-3`}>
+          <input name="name" required maxLength={80} placeholder={t.itemName} className={input} />
+        </SaveForm>
+      </section>
 
       <section className="space-y-3 rounded-xl bg-white p-5 ring-1 ring-slate-200">
         <h2 className="font-semibold">{t.categories}</h2>
@@ -56,6 +80,7 @@ export default async function MenuPage() {
             {categorySelect()}
             <input name="name" required maxLength={120} placeholder={t.itemName} className={input} />
             <input name="price" required inputMode="decimal" placeholder={t.price} className={`${input} w-28`} />
+            {stationSelect()}
           </SaveForm>
         </section>
       )}
@@ -69,6 +94,7 @@ export default async function MenuPage() {
               <input key={p.name} name="name" defaultValue={p.name} required maxLength={120} className={input} aria-label={t.itemName} />
               <input key={p.price} name="price" defaultValue={Number(p.price).toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.price} />
               {categorySelect(p.category_id)}
+              {stationSelect(p.station_id)}
               {activeBox(p.is_active)}
             </SaveForm>
           ))}
