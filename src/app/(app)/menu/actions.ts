@@ -22,3 +22,14 @@ export async function saveProduct(_: Result, f: FormData): Promise<Result> {
   const row = { name, price, category_id, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
   return saveRow("menu.manage", "products", text(f, "id"), row, "/menu");
 }
+
+export async function saveModifier(_: Result, f: FormData): Promise<Result> {
+  const name = text(f, "name");
+  const price = text(f, "price").replace(",", ".");
+  const category_id = text(f, "category_id");
+  if (!name || name.length > 80) return { ok: false, message: "Name is required (max 80 characters)" };
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(price)) return { ok: false, message: "Price must be like 2.00" };
+  if (!category_id) return { ok: false, message: "Choose a category" };
+  const row = { name, price, category_id, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
+  return saveRow("menu.manage", "modifiers", text(f, "id"), row, "/menu");
+}

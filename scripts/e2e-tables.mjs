@@ -57,7 +57,7 @@ async function signIn(page, email, password) {
   assert.equal(await prod.locator("input[name=seats]").inputValue(), "6", "seats jumped back after save");
   await prod.locator("input[name=is_active]").uncheck();
   await prod.getByRole("button", { name: "Save" }).click();
-  await prod.getByText("Saved.").waitFor();
+  await page.waitForLoadState("networkidle"); // "Saved." is still on screen from the price save, so wait for the request itself
   await page.reload();
   assert.equal(await prod.locator("input[name=seats]").inputValue(), "6");
   assert.equal(await prod.locator("input[name=is_active]").isChecked(), false); step("seats edit and deactivate saved after reload");

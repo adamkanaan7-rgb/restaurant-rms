@@ -82,6 +82,8 @@ const dict = {
     applyDiscount: "Apply discount",
     removeDiscount: "Remove discount",
     moveTo: "Move to table",
+    extras: "Extras",
+    addExtra: "+ Extra",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -160,6 +162,8 @@ const dict = {
     applyDiscount: "ფასდაკლების დამატება",
     removeDiscount: "ფასდაკლების მოხსნა",
     moveTo: "სხვა მაგიდაზე გადატანა",
+    extras: "დამატებები",
+    addExtra: "+ დამატება",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

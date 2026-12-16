@@ -1,7 +1,7 @@
 // POS browser test against a running app (npm run build && npm start) and the real Supabase project.
 // Same QA accounts and env vars as e2e-phase1.mjs. Needs QA menu/table rows first (as database owner):
-//   area 'QA Hall' with tables 'QA T1', 'QA T2'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50.
-// Remove afterwards: QA orders (discounts, items, payments), then the QA rows.
+//   area 'QA Hall' with tables 'QA T1', 'QA T2'; category 'QA Food' with 'QA Khinkali' 1.20 and 'QA Lemonade' 4.50, extra 'QA Cheese' 2.00.
+// Remove afterwards: QA orders (discounts, item extras, items, payments), then the QA rows.
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
@@ -92,6 +92,13 @@ async function tap(page, name, expectTotal) {
   await rmForm.locator("input[name=reason]").fill("test");
   await rmForm.getByRole("button").click();
   await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor(); step("discount removed");
+  await page.locator("select[name=modifier_id]").selectOption({ label: "QA Cheese +2.00 ₾" });
+  await page.getByRole("button", { name: "+ Extra" }).click();
+  await page.getByTestId("total").filter({ hasText: "6.50" }).waitFor(); step("extra cheese added: 4.50 + 2.00 = 6.50");
+  const extraLine = page.locator("main aside div.pl-4", { hasText: "+ QA Cheese" });
+  await extraLine.locator("input[name=reason]").fill("no cheese");
+  await extraLine.getByRole("button", { name: "Cancel" }).click();
+  await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor(); step("extra cancelled with reason");
   await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("wrong item");
   await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
   await page.getByTestId("total").filter({ hasText: "0.00" }).waitFor();

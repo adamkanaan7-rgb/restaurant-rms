@@ -62,3 +62,13 @@ export async function moveOrder(orderId: string, f: FormData) {
   await rpc("move_order", { p_order: orderId, p_table_id: String(f.get("table_id") ?? "") }, `/pos/${orderId}`);
   redirect(`/pos/${orderId}`);
 }
+
+export async function addModifier(orderId: string, f: FormData) {
+  await rpc("add_item_modifier", { p_item: String(f.get("item_id")), p_modifier: String(f.get("modifier_id")) }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+export async function voidModifier(orderId: string, f: FormData) {
+  await rpc("void_item_modifier", { p_item_modifier: String(f.get("id")), p_reason: String(f.get("reason") ?? "") }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}

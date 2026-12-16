@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import { saveCategory, saveProduct } from "./actions";
+import { saveCategory, saveModifier, saveProduct } from "./actions";
 import { SaveForm } from "../save-form";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -10,9 +10,10 @@ const row = "flex flex-wrap items-center gap-2";
 export default async function MenuPage() {
   await requirePermission("menu.manage");
   const [t, supabase] = await Promise.all([getDict(), createClient()]);
-  const [{ data: categories }, { data: products }] = await Promise.all([
+  const [{ data: categories }, { data: products }, { data: modifiers }] = await Promise.all([
     supabase.from("menu_categories").select("id, name, sort_order, is_active").order("sort_order").order("name"),
     supabase.from("products").select("id, category_id, name, price, is_active").order("name"),
+    supabase.from("modifiers").select("id, category_id, name, price, is_active").order("name"),
   ]);
   const cats = categories ?? [];
 
@@ -71,6 +72,21 @@ export default async function MenuPage() {
               {activeBox(p.is_active)}
             </SaveForm>
           ))}
+          <h3 className="pt-3 text-sm font-semibold text-slate-600">{t.extras}</h3>
+          {(modifiers ?? []).filter((m) => m.category_id === c.id).map((m) => (
+            <SaveForm key={m.id} action={saveModifier} label={t.save} saved={t.saved} className={`${row} border-t border-slate-100 pt-2`}>
+              <input type="hidden" name="id" value={m.id} />
+              <input type="hidden" name="category_id" value={c.id} />
+              <input key={m.name} name="name" defaultValue={m.name} required maxLength={80} className={input} aria-label={t.itemName} />
+              <input key={m.price} name="price" defaultValue={Number(m.price).toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.price} />
+              {activeBox(m.is_active)}
+            </SaveForm>
+          ))}
+          <SaveForm action={saveModifier} label={t.addExtra} saved={t.saved} className={`${row} border-t border-slate-100 pt-2`}>
+            <input type="hidden" name="category_id" value={c.id} />
+            <input name="name" required maxLength={80} placeholder={t.itemName} className={input} />
+            <input name="price" required inputMode="decimal" placeholder={t.price} className={`${input} w-28`} />
+          </SaveForm>
         </section>
       ))}
     </div>
