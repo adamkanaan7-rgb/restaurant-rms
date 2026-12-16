@@ -132,6 +132,17 @@ Not built yet: required choices (e.g. "pick 1 sauce"), merging two tables' order
 Simpler than the planned separate ticket tables: a "ticket" is the sent items of one order. Functions: `send_to_kitchen` (waiter), `set_kitchen_status` (forward only, one step; kitchen does preparing/ready, waiter or kitchen does served; two screens can't do the same step twice), `kitchen_queue` (what the screen shows; kitchen staff can't read orders, prices or payments). Sent lines never change: new taps make a new line, extras can't be added after sending. Cancelled sent items show as CANCELLED for 30 minutes.
 The kitchen screen (`/kitchen`, station filter) refreshes every 5 seconds (shortcut instead of Realtime). Tests: `supabase/tests/pos_kitchen.test.sql`, `scripts/e2e-kitchen.mjs`.
 
+### Phase 4 stock (built and tested)
+
+| Table | Purpose |
+|---|---|
+| `ingredients` | name, unit (kg/g/l/ml/pcs), warn level, active. Never deleted: deactivate |
+| `recipe_items` | how much of each ingredient one portion of a product uses |
+| `stock_movements` | purchase (+, with price per unit), waste (-), count (the difference to what was counted), sale (-). Never changed or deleted; only written by functions |
+| `stock_levels` (view) | current stock = sum of movements |
+
+`move_stock` records buy/waste/count (inventory.manage). Sales: a trigger on `orders.status` makes an order's sale movements match its active items x recipe when closed, and zero when reopened or void. It writes only the difference, so stock is never deducted twice, and a refund + change + re-pay ends right. Not built: suppliers, stock used by extras, cost reports (phase 5). Tests: `supabase/tests/pos_stock.test.sql`, `scripts/e2e-inventory.mjs`.
+
 ### Planned tables (added in their phase)
 
 | Phase | Tables | Key points |
