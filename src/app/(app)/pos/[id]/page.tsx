@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { setKitchenStatus } from "../../kitchen/actions";
-import { addItem, addModifier, moveOrder, sendToKitchen, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
+import { addItem, addModifier, mergeOrder, moveOrder, splitItem, sendToKitchen, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
@@ -13,8 +13,8 @@ const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium ho
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
   const [t, supabase, { id }, { error, cat }] = await Promise.all([getDict(), createClient(), params, searchParams]);
-  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }] = await Promise.all([
-    supabase.from("orders").select("id, order_no, status, table_id, restaurant_tables(name)").eq("id", id).maybeSingle(),
+  const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }, { data: others }] = await Promise.all([
+    supabase.from("orders").select("id, order_no, status, table_id, split_from, restaurant_tables(name)").eq("id", id).maybeSingle(),
     supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
@@ -24,6 +24,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
     supabase.from("restaurant_tables").select("id, name, dining_areas!inner(name, is_active)").eq("is_active", true).eq("dining_areas.is_active", true).order("name"),
     supabase.rpc("busy_tables"),
     supabase.from("modifiers").select("id, category_id, name, price").eq("is_active", true).order("name"),
+    supabase.from("orders").select("id, order_no, split_from, restaurant_tables(name)").eq("status", "open").neq("id", id).order("order_no"),
   ]);
   if (!order) notFound();
 
@@ -36,6 +37,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const freeTables = (tables ?? []).filter((x) => !busySet.has(x.id));
   const product = (i: { products: unknown }) => i.products as unknown as { category_id: string; station_id: string | null } | null;
   const unsent = (items ?? []).some((i) => i.status === "active" && !i.kitchen_status && product(i)?.station_id);
+  const tableOf = (o: { restaurant_tables: unknown }) => (o.restaurant_tables as unknown as { name: string } | null)?.name;
+  const bills = (others ?? []).filter((o) => o.split_from === order.id);
+  const mergeTargets = (others ?? []).filter((o) => tableOf(o));
+  const canSplit = open && can("orders.transfer") && !order.split_from;
   const kName: Record<string, string> = { new: t.kNew, preparing: t.kPreparing, ready: t.kReady, served: t.kServed };
 
   return (
@@ -43,7 +48,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
       <div className="space-y-4">
         <div className="flex items-center gap-3">
           <Link href="/pos" className={smallBtn}>← {t.back}</Link>
-          <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? t.takeaway}</h1>
+          <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? (order.split_from ? t.separateBill : t.takeaway)}</h1>
           {!open && <span className="rounded bg-slate-200 px-2 py-1 text-sm">{order.status === "closed" ? t.closed : t.voided}</span>}
           {order.status !== "void" && <Link href={`/pos/${order.id}/receipt`} className={`${smallBtn} ml-auto py-2`}>{t.printReceipt}</Link>}
         </div>
@@ -56,6 +61,20 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             </select>
             <button className={smallBtn}>{t.moveTo}</button>
           </form>
+        )}
+        {open && can("orders.transfer") && table && mergeTargets.length > 0 && (
+          <form action={mergeOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="into" required className={input} aria-label={t.joinWith}>
+              {mergeTargets.map((o) => <option key={o.id} value={o.id}>#{o.order_no} · {tableOf(o)}</option>)}
+            </select>
+            <button className={smallBtn}>{t.joinWith}</button>
+          </form>
+        )}
+        {(order.split_from || bills.length > 0) && (
+          <div data-testid="bills" className="flex flex-wrap gap-2 text-sm">
+            {order.split_from && <Link href={`/pos/${order.split_from}`} className={`${smallBtn} py-2`}>← {t.mainBill}</Link>}
+            {bills.map((b) => <Link key={b.id} href={`/pos/${b.id}`} className={`${smallBtn} bg-amber-50 py-2`}>{t.separateBill} #{b.order_no}</Link>)}
+          </div>
         )}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {open && shownCat && (
@@ -132,6 +151,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                 </form>
               )}
               {i.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {i.void_reason}</p>}
+              {canSplit && i.status === "active" && (
+                <form action={splitItem.bind(null, order.id, i.id)}>
+                  <button className={`${smallBtn} min-h-8`}>{t.splitOne}</button>
+                </form>
+              )}
               {open && i.status === "active" && can("orders.void") && (
                 <form action={voidItem.bind(null, order.id)} className="flex gap-2">
                   <input type="hidden" name="item_id" value={i.id} />

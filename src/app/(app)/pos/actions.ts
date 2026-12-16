@@ -77,3 +77,16 @@ export async function sendToKitchen(orderId: string) {
   await rpc("send_to_kitchen", { p_order: orderId }, `/pos/${orderId}`);
   redirect(`/pos/${orderId}`);
 }
+
+// Moves one portion of an item to this table's separate bill.
+export async function splitItem(orderId: string, itemId: string) {
+  await rpc("split_item", { p_item: itemId, p_qty: 1 }, `/pos/${orderId}`);
+  redirect(`/pos/${orderId}`);
+}
+
+// Joins this bill into another table's bill and opens that one.
+export async function mergeOrder(orderId: string, f: FormData) {
+  const into = String(f.get("into") ?? "");
+  await rpc("merge_orders", { p_from: orderId, p_into: into }, `/pos/${orderId}`);
+  redirect(`/pos/${into}`);
+}
