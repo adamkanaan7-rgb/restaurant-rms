@@ -41,7 +41,7 @@ async function signOut(page) {
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   for (const p of ["/reports", "/expenses"]) {
     await page.goto(B + p);
-    assert.equal(page.url(), B + "/pos");
+    await page.waitForURL(B + "/pos"); // redirect arrives after the loading screen
   }
   step("waiter cannot open reports or expenses");
   if (await page.getByTestId("on-shift").count()) await page.getByRole("button", { name: "End shift" }).click(); // left over from a failed run
@@ -84,7 +84,7 @@ async function signOut(page) {
   await openFood(page);
   await page.getByRole("button", { name: /QA Lemonade/ }).click();
   await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor();
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("button", { name: /Cash/ }).click();
   await page.waitForURL(/\/receipt$/);
 
   // Report

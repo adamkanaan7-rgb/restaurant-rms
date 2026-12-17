@@ -39,7 +39,7 @@ const navText = async (page) => (await page.locator("aside nav").innerText());
   let nav = await navText(page);
   assert.ok(!nav.includes("თანამშრომლები"), "waiter should not see Employees"); step("waiter signed in, no Employees link");
   await page.goto(B + "/employees");
-  assert.equal(page.url(), B + "/pos"); step("waiter sent away from /employees");
+  await page.waitForURL(B + "/pos"); // redirect arrives after the loading screen step("waiter sent away from /employees");
   await page.getByRole("button", { name: "გასვლა" }).click();
   await page.waitForURL(/\/login$/);
   await page.goto(B + "/");
@@ -48,7 +48,10 @@ const navText = async (page) => (await page.locator("aside nav").innerText());
   // Owner, switch to English
   await signIn(page, OWNER, pw.owner);
   await page.waitForURL(B + "/");
-  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "РУС" }).click();
+  await page.getByRole("button", { name: "Выйти" }).waitFor();
+  assert.ok((await navText(page)).includes("Сотрудники")); step("Russian language works");
+  await page.getByRole("button", { name: "ENG" }).click();
   await page.getByRole("button", { name: "Sign out" }).waitFor();
   nav = await navText(page);
   assert.ok(nav.includes("Employees")); step("owner signed in, language switched to English, Employees link shown");
@@ -73,8 +76,8 @@ const navText = async (page) => (await page.locator("aside nav").innerText());
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "ქართული" }).click(); // back to Georgian for the next person
-  await page.getByRole("button", { name: "English" }).waitFor();
+  await page.getByRole("button", { name: "ქარ" }).click(); // back to Georgian for the next person
+  await page.getByRole("button", { name: "ქარ", pressed: true }).waitFor();
 
   await signIn(page, WAITER, pw.waiter);
   await page.waitForURL(/\/login\?error=inactive/);

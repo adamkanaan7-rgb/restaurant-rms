@@ -11,15 +11,20 @@ export default async function MenuPage() {
   await requirePermission("menu.manage");
   const [t, supabase] = await Promise.all([getDict(), createClient()]);
   const [{ data: categories }, { data: products }, { data: modifiers }, { data: stations }] = await Promise.all([
-    supabase.from("menu_categories").select("id, name, sort_order, is_active").order("sort_order").order("name"),
-    supabase.from("products").select("id, category_id, name, price, is_active, station_id").order("name"),
-    supabase.from("modifiers").select("id, category_id, name, price, is_active").order("name"),
+    supabase.from("menu_categories").select("id, name, name_en, name_ru, sort_order, is_active").order("sort_order").order("name"),
+    supabase.from("products").select("id, category_id, name, name_en, name_ru, price, is_active, station_id").order("name"),
+    supabase.from("modifiers").select("id, category_id, name, name_en, name_ru, price, is_active").order("name"),
     supabase.from("kitchen_stations").select("id, name, is_active").order("name"),
   ]);
   const activeStations = (stations ?? []).filter((s) => s.is_active);
   const cats = categories ?? [];
 
   // Uncontrolled inputs carry key={saved value}: React resets forms after submit, so remount to show what was saved.
+  // English/Russian names; empty = staff see the Georgian name.
+  const translations = (max: number, r?: { name_en: string | null; name_ru: string | null }) => (<>
+    <input key={`en${r?.name_en}`} name="name_en" defaultValue={r?.name_en ?? ""} maxLength={max} placeholder="English" className={input} aria-label="English" />
+    <input key={`ru${r?.name_ru}`} name="name_ru" defaultValue={r?.name_ru ?? ""} maxLength={max} placeholder="Русский" className={input} aria-label="Русский" />
+  </>);
   const activeBox = (on: boolean) => (
     <label className="flex items-center gap-2 text-sm">
       <input key={String(on)} type="checkbox" name="is_active" defaultChecked={on} className="size-5" /> {t.active}
@@ -63,12 +68,14 @@ export default async function MenuPage() {
           <SaveForm key={c.id} action={saveCategory} label={t.save} saved={t.saved} className={row}>
             <input type="hidden" name="id" value={c.id} />
             <input key={c.name} name="name" defaultValue={c.name} required maxLength={80} className={input} aria-label={t.itemName} />
+            {translations(80, c)}
             <input key={c.sort_order} name="sort_order" type="number" step="1" defaultValue={c.sort_order} className={`${input} w-20`} aria-label={t.order} />
             {activeBox(c.is_active)}
           </SaveForm>
         ))}
         <SaveForm action={saveCategory} label={t.addCategory} saved={t.saved} className={`${row} border-t border-slate-100 pt-3`}>
           <input name="name" required maxLength={80} placeholder={t.itemName} className={input} />
+          {translations(80)}
           <input name="sort_order" type="number" step="1" placeholder={t.order} className={`${input} w-20`} />
         </SaveForm>
       </section>
@@ -79,6 +86,7 @@ export default async function MenuPage() {
           <SaveForm action={saveProduct} label={t.addProduct} saved={t.saved} className={row}>
             {categorySelect()}
             <input name="name" required maxLength={120} placeholder={t.itemName} className={input} />
+            {translations(120)}
             <input name="price" required inputMode="decimal" placeholder={t.price} className={`${input} w-28`} />
             {stationSelect()}
           </SaveForm>
@@ -92,6 +100,7 @@ export default async function MenuPage() {
             <SaveForm key={p.id} action={saveProduct} label={t.save} saved={t.saved} className={`${row} border-t border-slate-100 pt-2`}>
               <input type="hidden" name="id" value={p.id} />
               <input key={p.name} name="name" defaultValue={p.name} required maxLength={120} className={input} aria-label={t.itemName} />
+            {translations(120, p)}
               <input key={p.price} name="price" defaultValue={Number(p.price).toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.price} />
               {categorySelect(p.category_id)}
               {stationSelect(p.station_id)}
@@ -104,6 +113,7 @@ export default async function MenuPage() {
               <input type="hidden" name="id" value={m.id} />
               <input type="hidden" name="category_id" value={c.id} />
               <input key={m.name} name="name" defaultValue={m.name} required maxLength={80} className={input} aria-label={t.itemName} />
+            {translations(80, m)}
               <input key={m.price} name="price" defaultValue={Number(m.price).toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.price} />
               {activeBox(m.is_active)}
             </SaveForm>
@@ -111,6 +121,7 @@ export default async function MenuPage() {
           <SaveForm action={saveModifier} label={t.addExtra} saved={t.saved} className={`${row} border-t border-slate-100 pt-2`}>
             <input type="hidden" name="category_id" value={c.id} />
             <input name="name" required maxLength={80} placeholder={t.itemName} className={input} />
+            {translations(80)}
             <input name="price" required inputMode="decimal" placeholder={t.price} className={`${input} w-28`} />
           </SaveForm>
         </section>

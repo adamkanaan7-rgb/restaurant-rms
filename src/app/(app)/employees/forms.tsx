@@ -32,6 +32,7 @@ export function CreateEmployeeForm({ roles, t }: { roles: Role[]; t: T }) {
       <select name="preferred_locale" className={input} aria-label="Language">
         <option value="ka">ქართული</option>
         <option value="en">English</option>
+        <option value="ru">Русский</option>
       </select>
       <div className="flex items-center gap-3 sm:col-span-2">
         <button disabled={pending} className="rounded-lg bg-slate-900 px-5 font-semibold text-white disabled:opacity-60">{t.addEmployee}</button>

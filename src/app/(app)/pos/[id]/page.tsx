@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
-import { getDict } from "@/lib/i18n";
+import { getDict, getLocale, tr } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { setKitchenStatus } from "../../kitchen/actions";
 import { addItem, addModifier, mergeOrder, moveOrder, splitItem, sendToKitchen, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
@@ -15,18 +15,18 @@ const COLORS = ["bg-red-600", "bg-orange-600", "bg-amber-600", "bg-lime-700", "b
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
-  const [t, supabase, { id }, { error, cat }] = await Promise.all([getDict(), createClient(), params, searchParams]);
+  const [t, locale, supabase, { id }, { error, cat }] = await Promise.all([getDict(), getLocale(), createClient(), params, searchParams]);
   const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }, { data: others }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, split_from, restaurant_tables(name)").eq("id", id).maybeSingle(),
-    supabase.from("order_items").select("id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
+    supabase.from("order_items").select("id, product_id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, modifier_id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
-    supabase.from("menu_categories").select("id, name").eq("is_active", true).order("sort_order").order("name"),
-    supabase.from("products").select("id, category_id, name, price").eq("is_active", true).order("name"),
+    supabase.from("menu_categories").select("id, name, name_en, name_ru").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("products").select("id, category_id, name, name_en, name_ru, price").eq("is_active", true).order("name"),
     supabase.from("order_discounts").select("kind, value, reason").eq("order_id", id).eq("status", "active").maybeSingle(),
     supabase.from("restaurant_tables").select("id, name, dining_areas!inner(name, is_active)").eq("is_active", true).eq("dining_areas.is_active", true).order("name"),
     supabase.rpc("busy_tables"),
-    supabase.from("modifiers").select("id, category_id, name, price").eq("is_active", true).order("name"),
+    supabase.from("modifiers").select("id, category_id, name, name_en, name_ru, price").eq("is_active", true).order("name"),
     supabase.from("orders").select("id, order_no, split_from, restaurant_tables(name)").eq("status", "open").neq("id", id).order("order_no"),
   ]);
   if (!order) notFound();
@@ -46,6 +46,13 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const bills = (others ?? []).filter((o) => o.split_from === order.id);
   const mergeTargets = (others ?? []).filter((o) => tableOf(o));
   const canSplit = open && can("orders.transfer") && !order.split_from;
+  const byProduct = new Map((products ?? []).map((p) => [p.id, p]));
+  const byModifier = new Map((modifiers ?? []).map((m) => [m.id, m]));
+  // Lines keep their frozen Georgian name; show today's translation when the menu item still exists.
+  const nameOf = (map: Map<string, Parameters<typeof tr>[0]>, ref: string | null, frozen: string) => {
+    const r = ref ? map.get(ref) : undefined;
+    return r ? tr(r, locale) : frozen;
+  };
   const kName: Record<string, string> = { new: t.kNew, preparing: t.kPreparing, ready: t.kReady, served: t.kServed };
 
   return (
@@ -63,7 +70,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             {(cats ?? []).map((c, n) => (
               <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`}
                 className={`${color(n)} flex min-h-16 items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
-                {c.name}
+                {tr(c, locale)}
               </Link>
             ))}
           </nav>
@@ -71,13 +78,13 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         {open && shownCat && (
           <section className="flex min-h-0 flex-1 flex-col gap-3">
             <Link href={`/pos/${order.id}`} className={`${color(catIndex)} flex items-center gap-3 rounded-2xl px-5 py-3 text-xl font-bold text-white shadow`}>
-              <span className="text-3xl">←</span> {shownCat.name}
+              <span className="text-3xl">←</span> {tr(shownCat, locale)}
             </Link>
             <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
               {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
                 <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)} className="min-h-20">
                   <button className={`${color(catIndex)} flex h-full w-full flex-col items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
-                    {p.name}<span className="mt-1 text-sm font-normal opacity-90">{gel(p.price)}</span>
+                    {tr(p, locale)}<span className="mt-1 text-sm font-normal opacity-90">{gel(p.price)}</span>
                   </button>
                 </form>
               ))}
@@ -98,7 +105,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             return (
             <li key={i.id} className="space-y-1 py-2">
               <div className={`flex justify-between gap-2 ${i.status === "void" ? "text-slate-400 line-through" : ""}`}>
-                <span>{i.quantity} × {i.name}</span><span>{gel(each * i.quantity)}</span>
+                <span>{i.quantity} × {nameOf(byProduct, i.product_id, i.name)}</span><span>{gel(each * i.quantity)}</span>
               </div>
               {i.status === "active" && i.kitchen_status && (
                 <div className="flex items-center gap-2 text-xs">
@@ -115,7 +122,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
               {mods.map((m) => (
                 <div key={m.id} className="pl-4 text-sm">
                   <div className={`flex justify-between ${m.status === "void" ? "text-slate-400 line-through" : "text-slate-600"}`}>
-                    <span>+ {m.name}</span><span>{gel(m.price)}</span>
+                    <span>+ {nameOf(byModifier, m.modifier_id, m.name)}</span><span>{gel(m.price)}</span>
                   </div>
                   {m.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {m.void_reason}</p>}
                   {open && i.status === "active" && m.status === "active" && can("orders.void") && (
@@ -136,7 +143,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                 <form action={addModifier.bind(null, order.id)} className="flex gap-2 pl-4">
                   <input type="hidden" name="item_id" value={i.id} />
                   <select name="modifier_id" className={`${input} min-h-8 flex-1 text-sm`} aria-label={t.extras}>
-                    {choices.map((m) => <option key={m.id} value={m.id}>{m.name} +{gel(m.price)}</option>)}
+                    {choices.map((m) => <option key={m.id} value={m.id}>{tr(m, locale)} +{gel(m.price)}</option>)}
                   </select>
                   <button className={`${smallBtn} min-h-8`}>{t.addExtra}</button>
                 </form>
@@ -164,6 +171,16 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         <details data-testid="more" className="rounded-lg bg-slate-50 p-2 text-sm">
           <summary className="cursor-pointer py-1 font-semibold text-slate-600">{t.more}</summary>
           <div className="mt-2 space-y-3">
+        {open && due > 0 && can("payments.take") && (
+          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="method" className={`${input} min-h-9`} aria-label={t.method}>
+              <option value="cash">{t.cash}</option>
+              <option value="card">{t.card}</option>
+            </select>
+            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} min-h-9 w-24`} aria-label={t.amount} />
+            <button data-testid="pay-part" className={`${smallBtn} min-h-9`}>{t.payPart}</button>
+          </form>
+        )}
         {open && can("orders.transfer") && freeTables.length > 0 && (
           <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
             <select name="table_id" required className={input} aria-label={t.moveTo}>
@@ -254,13 +271,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         </dl>
 
         {open && due > 0 && can("payments.take") && (
-          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
-            <select name="method" className={input} aria-label={t.method}>
-              <option value="cash">{t.cash}</option>
-              <option value="card">{t.card}</option>
-            </select>
-            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.amount} />
-            <button className="flex-1 rounded-lg bg-green-700 px-4 font-semibold text-white">{t.pay}</button>
+          <form action={pay.bind(null, order.id)} className="grid grid-cols-2 gap-2">
+            <input type="hidden" name="amount" value={due.toFixed(2)} />
+            <button name="method" value="cash" className="rounded-xl bg-green-700 px-3 py-4 text-lg font-bold text-white shadow">💵 {t.cash}</button>
+            <button name="method" value="card" className="rounded-xl bg-blue-700 px-3 py-4 text-lg font-bold text-white shadow">💳 {t.card}</button>
           </form>
         )}
 

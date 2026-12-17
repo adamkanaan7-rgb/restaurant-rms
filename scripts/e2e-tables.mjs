@@ -28,7 +28,7 @@ async function signIn(page, email, password) {
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   assert.ok(!(await page.locator("aside nav").innerText()).includes("Tables")); step("waiter has no Tables link");
   await page.goto(B + "/tables");
-  assert.equal(page.url(), B + "/pos"); step("waiter sent away from /tables");
+  await page.waitForURL(B + "/pos"); // redirect arrives after the loading screen step("waiter sent away from /tables");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
 

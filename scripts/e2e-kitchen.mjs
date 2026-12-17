@@ -44,7 +44,7 @@ async function signOut(page) {
   // Waiter orders and sends
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   await page.goto(B + "/kitchen");
-  assert.equal(page.url(), B + "/pos"); step("waiter cannot open the kitchen screen (sent to POS)");
+  await page.waitForURL(B + "/pos"); // redirect arrives after the loading screen step("waiter cannot open the kitchen screen (sent to POS)");
   await page.goto(B + "/pos");
   await page.getByRole("button", { name: /QA T1/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
