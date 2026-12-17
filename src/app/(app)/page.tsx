@@ -16,11 +16,11 @@ export default async function HomePage() {
   const d = todayDate();
   const [{ data: settings }, { data: role }, { data: report }] = await Promise.all([
     supabase.from("restaurant_settings").select("name, timezone").single(),
-    supabase.from("roles").select("name_en, name_ka").eq("id", me.role_id).single(),
+    supabase.from("roles").select("name_en, name_ka, name_ru").eq("id", me.role_id).single(),
     me.permissions.includes("reports.view") ? supabase.rpc("money_report", { p_from: d, p_to: d }) : Promise.resolve({ data: null }),
   ]);
   const r = report as { revenue: number; orders: number; expenses: number } | null;
-  const today = new Intl.DateTimeFormat(locale === "ka" ? "ka-GE" : "en-GB", {
+  const today = new Intl.DateTimeFormat({ ka: "ka-GE", en: "en-GB", ru: "ru-RU" }[locale], {
     dateStyle: "full",
     timeZone: settings?.timezone ?? "Asia/Tbilisi",
   }).format(new Date());
@@ -31,7 +31,7 @@ export default async function HomePage() {
       <div>
         <p className="text-sm text-slate-500">{settings?.name} · {t.today}: {today}</p>
         <h1 className="text-2xl font-semibold">{t.welcome}, {me.full_name}</h1>
-        <p className="text-slate-600">{locale === "ka" ? role?.name_ka : role?.name_en}</p>
+        <p className="text-slate-600">{locale === "ka" ? role?.name_ka : locale === "ru" ? role?.name_ru || role?.name_en : role?.name_en}</p>
       </div>
 
       {r && (

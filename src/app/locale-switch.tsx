@@ -1,14 +1,18 @@
 import { setLocale } from "@/app/actions";
-import { getLocale } from "@/lib/i18n";
+import { getLocale, type Locale } from "@/lib/i18n";
+
+const LABELS: Record<Locale, string> = { ka: "ქარ", en: "ENG", ru: "РУС" };
 
 export async function LocaleSwitch() {
-  const other = (await getLocale()) === "ka" ? "en" : "ka";
+  const current = await getLocale();
   return (
-    <form action={setLocale}>
-      <input type="hidden" name="locale" value={other} />
-      <button className="rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium hover:bg-slate-100">
-        {other === "en" ? "English" : "ქართული"}
-      </button>
+    <form action={setLocale} className="flex overflow-hidden rounded-lg border border-slate-300 text-sm font-semibold">
+      {(Object.keys(LABELS) as Locale[]).map((l) => (
+        <button key={l} name="locale" value={l} aria-pressed={l === current}
+          className={l === current ? "bg-slate-800 px-3 py-1 text-white" : "bg-white px-3 py-1 hover:bg-slate-100"}>
+          {LABELS[l]}
+        </button>
+      ))}
     </form>
   );
 }

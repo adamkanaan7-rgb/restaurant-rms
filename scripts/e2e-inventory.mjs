@@ -34,7 +34,7 @@ async function signIn(page, email, password) {
 
   await signIn(page, "qa-waiter@rms-test.invalid", process.env.QA_WAITER_PASSWORD);
   await page.goto(B + "/inventory");
-  assert.equal(page.url(), B + "/pos"); step("waiter cannot open stock");
+  await page.waitForURL(B + "/pos"); // redirect arrives after the loading screen step("waiter cannot open stock");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
 
@@ -82,7 +82,7 @@ async function signIn(page, email, password) {
     await page.getByRole("button", { name: /QA Khinkali/ }).click();
     await page.getByTestId("total").filter({ hasText: total }).waitFor();
   }
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("button", { name: /Cash/ }).click();
   await page.waitForURL(/\/receipt$/);
   await page.goto(B + "/inventory");
   await row.getByText("2 kg").waitFor(); step("paid order deducted 1.5 kg");

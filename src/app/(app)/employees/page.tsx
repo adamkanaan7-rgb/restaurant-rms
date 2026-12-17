@@ -8,10 +8,10 @@ export default async function EmployeesPage() {
   const [t, locale, supabase] = await Promise.all([getDict(), getLocale(), createClient()]);
   const [{ data: employees }, { data: roles }] = await Promise.all([
     supabase.from("employees").select("id, full_name, role_id, phone, is_active").order("full_name"),
-    supabase.from("roles").select("id, name_en, name_ka, rank").order("rank", { ascending: false }),
+    supabase.from("roles").select("id, name_en, name_ka, name_ru, rank").order("rank", { ascending: false }),
   ]);
 
-  const label = (r: { name_en: string; name_ka: string }) => (locale === "ka" ? r.name_ka : r.name_en);
+  const label = (r: { name_en: string; name_ka: string; name_ru: string | null }) => (locale === "ka" ? r.name_ka : locale === "ru" ? r.name_ru || r.name_en : r.name_en);
   const roleName = new Map((roles ?? []).map((r) => [r.id, label(r)]));
   const myRank = roles?.find((r) => r.id === me.role_id)?.rank ?? 0;
   // Roles I may hand out. The database enforces the same rule; this only keeps the list honest.

@@ -40,7 +40,7 @@ const openAll = (page) => page.evaluate(() => document.querySelectorAll("details
   await total("5.70"); step("1 khinkali moved: main bill 5.70");
   await openAll(page); await page.getByTestId("bills").getByRole("link", { name: /Separate bill/ }).click();
   await total("1.20"); step("separate bill 1.20");
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("button", { name: /Cash/ }).click();
   await page.waitForURL(/\/receipt$/);
   assert.match(await page.getByTestId("receipt").innerText(), /1 × QA Khinkali[\s\S]*1\.20/); step("separate bill paid, own receipt");
 
@@ -55,7 +55,7 @@ const openAll = (page) => page.evaluate(() => document.querySelectorAll("details
   await page.getByRole("button", { name: "Join with table" }).click();
   await page.waitForURL(t1);
   await total("10.20"); step("QA T2 joined into QA T1: 5.70 + 4.50 = 10.20");
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("button", { name: /Cash/ }).click();
   await page.waitForURL(/\/receipt$/);
   await page.goto(B + "/pos");
   await page.getByRole("button", { name: /QA T2/ }).waitFor(); step("both tables free after paying");

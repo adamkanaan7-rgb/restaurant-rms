@@ -21,6 +21,7 @@ export async function signOut() {
 }
 
 export async function setLocale(formData: FormData) {
-  const locale = formData.get("locale") === "en" ? "en" : "ka";
+  const v = formData.get("locale");
+  const locale = v === "en" || v === "ru" ? v : "ka";
   (await cookies()).set("locale", locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 }

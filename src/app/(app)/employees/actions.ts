@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type Result = { ok: boolean; message: string } | null;
 
-const LOCALES = ["ka", "en"];
+const LOCALES = ["ka", "en", "ru"];
 
 export async function createEmployee(_: Result, formData: FormData): Promise<Result> {
   await requirePermission("employees.manage");

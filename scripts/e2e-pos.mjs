@@ -47,7 +47,7 @@ async function tap(page, name, expectTotal) {
   await tap(page, "QA Khinkali", "3.60");
   await tap(page, "QA Lemonade", "8.10");
   assert.match(await page.locator("main aside").innerText(), /3 × QA Khinkali/); step("3 × khinkali on one line, total 8.10");
-  assert.equal(await page.getByRole("button", { name: "Pay" }).count(), 0, "waiter should not see Pay");
+  assert.equal(await page.getByRole("button", { name: /Cash/ }).count(), 0, "waiter should not see Pay");
   assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
   assert.equal(await page.getByRole("button", { name: "Apply discount" }).count(), 0, "waiter should not give discounts");
   step("waiter cannot pay, cancel items or give discounts");
@@ -66,9 +66,10 @@ async function tap(page, name, expectTotal) {
   await page.goto(B + "/pos");
   await page.getByRole("link", { name: /QA T2 · 8.10/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
+  await openAll(page);
   await page.locator("select[name=method]").selectOption("cash");
-  await page.locator("input[name=amount]").fill("5");
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("textbox", { name: "Amount" }).fill("5");
+  await page.getByTestId("pay-part").click();
   await page.getByTestId("due").filter({ hasText: "3.10" }).waitFor(); step("part cash payment 5.00, 3.10 left");
 
   await openAll(page);
@@ -77,13 +78,12 @@ async function tap(page, name, expectTotal) {
   await page.locator("p[role=alert]").waitFor();
   assert.match(await page.locator("p[role=alert]").innerText(), /More is already paid/); step("cancel below paid amount refused");
 
-  await page.locator("input[name=amount]").fill("4");
-  await page.getByRole("button", { name: "Pay" }).click();
+  await openAll(page);
+  await page.getByRole("textbox", { name: "Amount" }).fill("4");
+  await page.getByTestId("pay-part").click();
   await page.locator("p[role=alert]").filter({ hasText: "more than due" }).waitFor(); step("overpay refused");
 
-  await page.locator("select[name=method]").selectOption("card");
-  await page.locator("input[name=amount]").fill("3,10");
-  await page.getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("button", { name: /Card/ }).click(); // big button pays all that is due
   await page.waitForURL(/\/receipt$/);
   const receipt = await page.getByTestId("receipt").innerText();
   assert.match(receipt, /8\.10/); assert.match(receipt, /Not a fiscal receipt/); step("card pays the rest, receipt shown");
