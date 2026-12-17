@@ -79,9 +79,10 @@ export async function sendToKitchen(orderId: string) {
 }
 
 // Moves one portion of an item to this table's separate bill.
-export async function splitItem(orderId: string, itemId: string) {
-  await rpc("split_item", { p_item: itemId, p_qty: 1 }, `/pos/${orderId}`);
-  redirect(`/pos/${orderId}`);
+export async function splitItem(orderId: string, itemId: string, splitScreen = false) {
+  const back = splitScreen ? `/pos/${orderId}?split=1` : `/pos/${orderId}`;
+  await rpc("split_item", { p_item: itemId, p_qty: 1 }, back);
+  redirect(back);
 }
 
 // Joins this bill into another table's bill and opens that one.

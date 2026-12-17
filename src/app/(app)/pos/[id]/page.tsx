@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { setKitchenStatus } from "../../kitchen/actions";
 import { addItem, addModifier, mergeOrder, moveOrder, splitItem, sendToKitchen, pay, removeDiscount, setDiscount, voidItem, voidModifier, voidOrder, voidPayment } from "../actions";
 import { gel } from "@/lib/money";
+import { PayBox } from "./pay-box";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
 const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-100";
@@ -15,7 +16,7 @@ const COLORS = ["bg-red-600", "bg-orange-600", "bg-amber-600", "bg-lime-700", "b
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
-  const [t, locale, supabase, { id }, { error, cat }] = await Promise.all([getDict(), getLocale(), createClient(), params, searchParams]);
+  const [t, locale, supabase, { id }, { error, cat, split }] = await Promise.all([getDict(), getLocale(), createClient(), params, searchParams]);
   const [{ data: order }, { data: items }, { data: payments }, { data: totals }, { data: cats }, { data: products }, { data: discount }, { data: tables }, { data: busy }, { data: modifiers }, { data: others }] = await Promise.all([
     supabase.from("orders").select("id, order_no, status, table_id, split_from, restaurant_tables(name)").eq("id", id).maybeSingle(),
     supabase.from("order_items").select("id, product_id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, modifier_id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
@@ -50,6 +51,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const bills = (others ?? []).filter((o) => o.split_from === order.id);
   const mergeTargets = (others ?? []).filter((o) => tableOf(o));
   const canSplit = open && can("orders.transfer") && !order.split_from;
+  // Split mode: tap dishes on the left to move them, one at a time, onto a separate bill that someone else pays.
+  const splitMode = canSplit && split === "1";
+  const bill = splitMode ? bills[0] : undefined;
+  const [{ data: billItems }, { data: billTotals }] = bill
+    ? await Promise.all([
+        supabase.from("order_items").select("id, product_id, name, quantity").eq("order_id", bill.id).eq("status", "active").order("created_at"),
+        supabase.from("order_totals").select("total").eq("order_id", bill.id).maybeSingle(),
+      ])
+    : [{ data: [] }, { data: null }];
   const byProduct = new Map((products ?? []).map((p) => [p.id, p]));
   const byModifier = new Map((modifiers ?? []).map((m) => [m.id, m]));
   // Lines keep their frozen Georgian name; show today's translation when the menu item still exists.
@@ -69,12 +79,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           {order.status !== "void" && <Link href={`/pos/${order.id}/receipt`} className={`${smallBtn} ml-auto py-2`}>{t.printReceipt}</Link>}
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {open && shownCat && (
+        {open && !splitMode && shownCat && (
           <Link href={upHref} className={`${color(catIndex)} flex items-center gap-3 rounded-2xl px-5 py-3 text-xl font-bold text-white shadow`}>
             <span className="text-3xl">←</span> {tr(shownCat, locale)}
           </Link>
         )}
-        {open && subCats.length > 0 && (
+        {open && !splitMode && subCats.length > 0 && (
           <nav className="grid min-h-0 flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-5" aria-label={t.categories}>
             {subCats.map(({ c, n }) => (
               <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`}
@@ -84,7 +94,38 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             ))}
           </nav>
         )}
-        {open && shownCat && subCats.length === 0 && (
+        {splitMode && (
+          <section data-testid="split" className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[1fr_auto] gap-4">
+            <div className="flex min-h-0 flex-col gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+              <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">{t.mainBill}</h2><span className="font-semibold">{gel(total)}</span></div>
+              <p className="text-sm text-slate-500">{t.splitHint}</p>
+              <div className="grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto">
+                {(items ?? []).filter((i) => i.status === "active").map((i) => (
+                  <form key={i.id} action={splitItem.bind(null, order.id, i.id, true)}>
+                    <button className="flex w-full items-center justify-between gap-2 rounded-xl bg-sky-600 px-4 py-3 text-left font-bold text-white shadow active:scale-95">
+                      <span>{i.quantity} × {nameOf(byProduct, i.product_id, i.name)}</span><span className="text-2xl">→</span>
+                    </button>
+                  </form>
+                ))}
+              </div>
+            </div>
+            <div className="flex min-h-0 flex-col gap-2 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+              <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">{t.separateBill}{bill && ` #${bill.order_no}`}</h2><span data-testid="split-total" className="font-semibold">{gel(Number(billTotals?.total ?? 0))}</span></div>
+              <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+                {(billItems ?? []).map((i) => <li key={i.id}>{i.quantity} × {nameOf(byProduct, i.product_id, i.name)}</li>)}
+              </ul>
+              {bill && <>
+                <Link href={`/pos/${bill.id}`} className="rounded-xl bg-green-700 px-4 py-4 text-center text-lg font-bold text-white shadow">{t.payThisBill} →</Link>
+                <form action={mergeOrder.bind(null, bill.id)}>
+                  <input type="hidden" name="into" value={order.id} />
+                  <button className={`${smallBtn} w-full py-2`}>↩ {t.undoSplit}</button>
+                </form>
+              </>}
+            </div>
+            <Link href={`/pos/${order.id}`} className={`${smallBtn} col-span-2 py-3 text-center text-base`}>✓ {t.done}</Link>
+          </section>
+        )}
+        {open && !splitMode && shownCat && subCats.length === 0 && (
           <section className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
               {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
@@ -155,7 +196,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                 </form>
               )}
               {canSplit && i.status === "active" && (
-                <form action={splitItem.bind(null, order.id, i.id)}>
+                <form action={splitItem.bind(null, order.id, i.id, false)}>
                   <button className={`${smallBtn} min-h-8`}>{t.splitOne}</button>
                 </form>
               )}
@@ -177,16 +218,6 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         <details data-testid="more" className="rounded-lg bg-slate-50 p-2 text-sm">
           <summary className="cursor-pointer py-1 font-semibold text-slate-600">{t.more}</summary>
           <div className="mt-2 space-y-3">
-        {open && due > 0 && can("payments.take") && (
-          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
-            <select name="method" className={`${input} min-h-9`} aria-label={t.method}>
-              <option value="cash">{t.cash}</option>
-              <option value="card">{t.card}</option>
-            </select>
-            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} min-h-9 w-24`} aria-label={t.amount} />
-            <button data-testid="pay-part" className={`${smallBtn} min-h-9`}>{t.payPart}</button>
-          </form>
-        )}
         {open && can("orders.transfer") && freeTables.length > 0 && (
           <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
             <select name="table_id" required className={input} aria-label={t.moveTo}>
@@ -257,6 +288,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           </div>
         </details>
         </div>
+        {canSplit && !splitMode && (items ?? []).some((i) => i.status === "active") && (
+          <Link href={`/pos/${order.id}?split=1`} className="rounded-xl bg-sky-600 px-4 py-3 text-center text-lg font-bold text-white shadow">✂ {t.splitBill}</Link>
+        )}
         {open && unsent && (
           <form action={sendToKitchen.bind(null, order.id)}>
             <button className="w-full rounded-xl bg-amber-500 px-4 py-4 text-lg font-bold text-white shadow">{t.sendToKitchen}</button>
@@ -277,11 +311,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         </dl>
 
         {open && due > 0 && can("payments.take") && (
-          <form action={pay.bind(null, order.id)} className="grid grid-cols-2 gap-2">
-            <input type="hidden" name="amount" value={due.toFixed(2)} />
-            <button name="method" value="cash" className="rounded-xl bg-green-700 px-3 py-4 text-lg font-bold text-white shadow">💵 {t.cash}</button>
-            <button name="method" value="card" className="rounded-xl bg-blue-700 px-3 py-4 text-lg font-bold text-white shadow">💳 {t.card}</button>
-          </form>
+          <PayBox key={`${due}${error ?? ""}`} action={pay.bind(null, order.id)} due={due} t={{ amount: t.amount, cash: t.cash, card: t.card }} />
         )}
 
       </aside>

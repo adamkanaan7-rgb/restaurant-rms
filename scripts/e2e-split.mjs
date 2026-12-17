@@ -35,8 +35,16 @@ const openAll = (page) => page.evaluate(() => document.querySelectorAll("details
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   const t1 = page.url();
   await tap("QA Khinkali", "1.20"); await tap("QA Khinkali", "2.40"); await tap("QA Lemonade", "6.90");
-  await openAll(page);
-  await page.locator("li", { hasText: "QA Khinkali" }).getByRole("button", { name: "1 to separate bill" }).click();
+  const splitOne = async () => {
+    await page.getByRole("link", { name: /Split bill/ }).click();
+    await page.getByTestId("split").getByRole("button", { name: /QA Khinkali/ }).first().click();
+    await page.getByTestId("split-total").filter({ hasText: "1.20" }).waitFor();
+  };
+  await splitOne(); step("split screen: tapped khinkali, separate bill 1.20");
+  await page.getByRole("button", { name: /Undo split/ }).click();
+  await total("6.90"); step("undo split: back to one bill 6.90");
+  await splitOne();
+  await page.getByRole("link", { name: /Done/ }).click();
   await total("5.70"); step("1 khinkali moved: main bill 5.70");
   await openAll(page); await page.getByTestId("bills").getByRole("link", { name: /Separate bill/ }).click();
   await total("1.20"); step("separate bill 1.20");
