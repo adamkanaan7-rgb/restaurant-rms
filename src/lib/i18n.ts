@@ -169,6 +169,7 @@ const dict = {
     deviceAllowed: "PIN login is on for this device.",
     emailOptional: "Email and password are optional: staff can log in with the PIN only.",
     clear: "Clear",
+    inside: "Inside",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -333,6 +334,7 @@ const dict = {
     deviceAllowed: "ამ მოწყობილობაზე PIN-ით შესვლა ჩართულია.",
     emailOptional: "ელ-ფოსტა და პაროლი არ არის სავალდებულო: თანამშრომელი შეძლებს მხოლოდ PIN-ით შესვლას.",
     clear: "წაშლა",
+    inside: "შიგნით",
   },
   ru: {
     appName: "Управление рестораном",
@@ -497,6 +499,7 @@ const dict = {
     deviceAllowed: "Вход по PIN на этом устройстве включён.",
     emailOptional: "Почта и пароль не обязательны: сотрудник может входить только по PIN.",
     clear: "Стереть",
+    inside: "Внутри",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

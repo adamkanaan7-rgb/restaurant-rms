@@ -11,7 +11,7 @@ export default async function MenuPage() {
   await requirePermission("menu.manage");
   const [t, supabase] = await Promise.all([getDict(), createClient()]);
   const [{ data: categories }, { data: products }, { data: modifiers }, { data: stations }] = await Promise.all([
-    supabase.from("menu_categories").select("id, name, name_en, name_ru, sort_order, is_active").order("sort_order").order("name"),
+    supabase.from("menu_categories").select("id, parent_id, name, name_en, name_ru, sort_order, is_active").order("sort_order").order("name"),
     supabase.from("products").select("id, category_id, name, name_en, name_ru, price, is_active, station_id").order("name"),
     supabase.from("modifiers").select("id, category_id, name, name_en, name_ru, price, is_active").order("name"),
     supabase.from("kitchen_stations").select("id, name, is_active").order("name"),
@@ -33,6 +33,14 @@ export default async function MenuPage() {
   const categorySelect = (value?: string) => (
     <select key={value} name="category_id" defaultValue={value} required className={input} aria-label={t.category}>
       {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+    </select>
+  );
+
+  // "Inside" = parent section, e.g. Whisky inside Alcohol. Empty = top level.
+  const parentSelect = (self?: string, value?: string | null) => (
+    <select key={value ?? ""} name="parent_id" defaultValue={value ?? ""} className={input} aria-label={t.inside}>
+      <option value="">{t.inside}: —</option>
+      {cats.filter((c) => c.id !== self).map((c) => <option key={c.id} value={c.id}>{t.inside}: {c.name}</option>)}
     </select>
   );
 
@@ -69,6 +77,7 @@ export default async function MenuPage() {
             <input type="hidden" name="id" value={c.id} />
             <input key={c.name} name="name" defaultValue={c.name} required maxLength={80} className={input} aria-label={t.itemName} />
             {translations(80, c)}
+            {parentSelect(c.id, c.parent_id)}
             <input key={c.sort_order} name="sort_order" type="number" step="1" defaultValue={c.sort_order} className={`${input} w-20`} aria-label={t.order} />
             {activeBox(c.is_active)}
           </SaveForm>
@@ -76,6 +85,7 @@ export default async function MenuPage() {
         <SaveForm action={saveCategory} label={t.addCategory} saved={t.saved} className={`${row} border-t border-slate-100 pt-3`}>
           <input name="name" required maxLength={80} placeholder={t.itemName} className={input} />
           {translations(80)}
+          {parentSelect()}
           <input name="sort_order" type="number" step="1" placeholder={t.order} className={`${input} w-20`} />
         </SaveForm>
       </section>
