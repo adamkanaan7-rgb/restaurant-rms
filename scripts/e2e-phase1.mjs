@@ -58,7 +58,7 @@ const navText = async (page) => (await page.locator("aside nav").innerText());
 
   await page.getByRole("link", { name: "Employees" }).click();
   await page.waitForURL(B + "/employees");
-  const row = page.locator("tr", { hasText: "QA Test Waiter" });
+  const row = page.locator("tr", { hasText: "QA Test Waiter" }).locator("form", { has: page.locator("select[name=role_id]") });
   await row.locator("select[name=role_id]").selectOption("cashier");
   await row.getByRole("button", { name: "Save" }).click();
   await row.getByRole("status").waitFor();
