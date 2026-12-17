@@ -47,10 +47,10 @@ async function tap(page, name, expectTotal) {
   await tap(page, "QA Khinkali", "3.60");
   await tap(page, "QA Lemonade", "8.10");
   assert.match(await page.locator("main aside").innerText(), /3 × QA Khinkali/); step("3 × khinkali on one line, total 8.10");
-  assert.equal(await page.getByRole("button", { name: /Cash/ }).count(), 0, "waiter should not see Pay");
+  assert.equal(await page.getByRole("button", { name: /Cash/ }).count(), 1, "waiter should see Cash");
   assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
   assert.equal(await page.getByRole("button", { name: "Apply discount" }).count(), 0, "waiter should not give discounts");
-  step("waiter cannot pay, cancel items or give discounts");
+  step("waiter sees Cash/Card, cannot cancel items or give discounts");
   await openAll(page);
   await page.locator("select[name=table_id]").selectOption({ label: "QA Hall · QA T2" });
   await page.getByRole("button", { name: "Move to table" }).click();
