@@ -154,6 +154,7 @@ const dict = {
     separateBill: "Separate bill",
     mainBill: "Main bill",
     splitOne: "1 to separate bill",
+    more: "More (move, join, discount, cancel)",
   },
   ka: {
     appName: "რესტორნის მართვა",
@@ -304,6 +305,7 @@ const dict = {
     separateBill: "ცალკე ანგარიში",
     mainBill: "მთავარი ანგარიში",
     splitOne: "1 ცალკე ანგარიშზე",
+    more: "მეტი (გადატანა, გაერთიანება, ფასდაკლება, გაუქმება)",
   },
 } satisfies Record<Locale, Record<string, string>>;
 

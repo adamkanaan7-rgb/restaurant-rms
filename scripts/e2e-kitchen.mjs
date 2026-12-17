@@ -5,6 +5,13 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
 const B = "http://localhost:3000";
 const step = (m) => console.log("PASS", m);
+// Order screen: products sit behind their section button; extras, cancel, move, discount behind "⋯" / "More".
+async function openFood(page) {
+  if (await page.locator("form button", { hasText: "QA Khinkali" }).count()) return;
+  await page.getByRole("link", { name: "QA Food", exact: true }).click();
+  await page.waitForURL(/cat=/);
+}
+const openAll = (page) => page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
 
 async function signIn(page, email, password) {
   await page.goto(B + "/login");
@@ -43,6 +50,7 @@ async function signOut(page) {
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   const orderUrl = page.url();
   for (const [name, total] of [["QA Khinkali", "1.20"], ["QA Khinkali", "2.40"], ["QA Lemonade", "6.90"]]) {
+    await openFood(page);
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await page.getByTestId("total").filter({ hasText: total }).waitFor();
   }
