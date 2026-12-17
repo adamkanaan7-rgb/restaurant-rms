@@ -5,6 +5,13 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
 const B = "http://localhost:3000";
 const step = (m) => console.log("PASS", m);
+// Order screen: products sit behind their section button; extras, cancel, move, discount behind "⋯" / "More".
+async function openFood(page) {
+  if (await page.locator("form button", { hasText: "QA Khinkali" }).count()) return;
+  await page.getByRole("link", { name: "QA Food", exact: true }).click();
+  await page.waitForURL(/cat=/);
+}
+const openAll = (page) => page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
 
 (async () => {
   const browser = await chromium.launch();
@@ -14,7 +21,7 @@ const step = (m) => console.log("PASS", m);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const total = (v) => page.getByTestId("total").filter({ hasText: v }).waitFor();
-  const tap = async (name, v) => { await page.getByRole("button", { name: new RegExp(name) }).click(); await total(v); };
+  const tap = async (name, v) => { await openFood(page); await page.getByRole("button", { name: new RegExp(name) }).click(); await total(v); };
 
   await page.goto(B + "/login");
   await page.fill("input[name=email]", "qa-owner@rms-test.invalid");
@@ -28,9 +35,10 @@ const step = (m) => console.log("PASS", m);
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   const t1 = page.url();
   await tap("QA Khinkali", "1.20"); await tap("QA Khinkali", "2.40"); await tap("QA Lemonade", "6.90");
+  await openAll(page);
   await page.locator("li", { hasText: "QA Khinkali" }).getByRole("button", { name: "1 to separate bill" }).click();
   await total("5.70"); step("1 khinkali moved: main bill 5.70");
-  await page.getByTestId("bills").getByRole("link", { name: /Separate bill/ }).click();
+  await openAll(page); await page.getByTestId("bills").getByRole("link", { name: /Separate bill/ }).click();
   await total("1.20"); step("separate bill 1.20");
   await page.getByRole("button", { name: "Pay" }).click();
   await page.waitForURL(/\/receipt$/);
@@ -41,6 +49,7 @@ const step = (m) => console.log("PASS", m);
   await page.getByRole("button", { name: /QA T2/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   await tap("QA Lemonade", "4.50");
+  await openAll(page);
   const into = page.locator("select[name=into] option", { hasText: "QA T1" });
   await page.locator("select[name=into]").selectOption(await into.getAttribute("value"));
   await page.getByRole("button", { name: "Join with table" }).click();

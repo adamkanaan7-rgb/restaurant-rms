@@ -7,6 +7,13 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 import assert from "node:assert";
 const B = "http://localhost:3000";
 const step = (m) => console.log("PASS", m);
+// Order screen: products sit behind their section button; extras, cancel, move, discount behind "⋯" / "More".
+async function openFood(page) {
+  if (await page.locator("form button", { hasText: "QA Khinkali" }).count()) return;
+  await page.getByRole("link", { name: "QA Food", exact: true }).click();
+  await page.waitForURL(/cat=/);
+}
+const openAll = (page) => page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
 
 async function signIn(page, email, password) {
   await page.goto(B + "/login");
@@ -16,6 +23,7 @@ async function signIn(page, email, password) {
   await page.waitForURL((u) => !u.pathname.startsWith("/login")); // waiters land on /pos, managers on /
 }
 async function tap(page, name, expectTotal) {
+  await openFood(page);
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.getByTestId("total").filter({ hasText: expectTotal }).waitFor();
 }
@@ -43,6 +51,7 @@ async function tap(page, name, expectTotal) {
   assert.equal(await page.getByRole("button", { name: "Cancel" }).count(), 0, "waiter should not cancel items");
   assert.equal(await page.getByRole("button", { name: "Apply discount" }).count(), 0, "waiter should not give discounts");
   step("waiter cannot pay, cancel items or give discounts");
+  await openAll(page);
   await page.locator("select[name=table_id]").selectOption({ label: "QA Hall · QA T2" });
   await page.getByRole("button", { name: "Move to table" }).click();
   await page.getByRole("heading", { name: /QA T2/ }).waitFor(); step("waiter moved order to QA T2");
@@ -62,6 +71,7 @@ async function tap(page, name, expectTotal) {
   await page.getByRole("button", { name: "Pay" }).click();
   await page.getByTestId("due").filter({ hasText: "3.10" }).waitFor(); step("part cash payment 5.00, 3.10 left");
 
+  await openAll(page);
   await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("test");
   await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
   await page.locator("p[role=alert]").waitFor();
@@ -84,6 +94,7 @@ async function tap(page, name, expectTotal) {
   await page.getByRole("button", { name: "Takeaway" }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
   await tap(page, "QA Lemonade", "4.50");
+  await openAll(page);
   const discForm = page.locator("form", { has: page.getByRole("button", { name: "Apply discount" }) });
   await discForm.locator("select[name=kind]").selectOption("percent");
   await discForm.locator("input[name=value]").fill("10");
@@ -91,10 +102,12 @@ async function tap(page, name, expectTotal) {
   await discForm.getByRole("button").click();
   await page.getByTestId("total").filter({ hasText: "4.05" }).waitFor();
   assert.match(await page.getByTestId("discount").innerText(), /0\.45/); step("10% discount: 4.50 - 0.45 = 4.05");
+  await openAll(page);
   const rmForm = page.locator("form", { has: page.getByRole("button", { name: "Remove discount" }) });
   await rmForm.locator("input[name=reason]").fill("test");
   await rmForm.getByRole("button").click();
   await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor(); step("discount removed");
+  await openAll(page);
   await page.locator("select[name=modifier_id]").selectOption({ label: "QA Cheese +2.00 ₾" });
   await page.getByRole("button", { name: "+ Extra" }).click();
   await page.getByTestId("total").filter({ hasText: "6.50" }).waitFor(); step("extra cheese added: 4.50 + 2.00 = 6.50");
@@ -102,10 +115,12 @@ async function tap(page, name, expectTotal) {
   await extraLine.locator("input[name=reason]").fill("no cheese");
   await extraLine.getByRole("button", { name: "Cancel" }).click();
   await page.getByTestId("total").filter({ hasText: "4.50" }).waitFor(); step("extra cancelled with reason");
+  await openAll(page);
   await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("wrong item");
   await page.locator("li", { hasText: "QA Lemonade" }).getByRole("button", { name: "Cancel" }).click();
   await page.getByTestId("total").filter({ hasText: "0.00" }).waitFor();
   assert.match(await page.locator("main aside").innerText(), /Cancelled: wrong item/); step("item cancelled with reason, still listed");
+  await openAll(page);
   await page.locator("form", { has: page.getByRole("button", { name: "Cancel order" }) }).locator("input[name=reason]").fill("test order");
   await page.getByRole("button", { name: "Cancel order" }).click();
   await page.waitForURL(B + "/pos"); step("takeaway order cancelled");

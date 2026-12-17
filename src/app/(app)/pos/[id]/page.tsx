@@ -9,6 +9,9 @@ import { gel } from "@/lib/money";
 
 const input = "rounded-lg border border-slate-300 bg-white px-3";
 const smallBtn = "rounded-lg border border-slate-300 px-3 text-sm font-medium hover:bg-slate-100";
+// One fixed color per menu section (by position), so staff learn colors instead of reading.
+const COLORS = ["bg-red-600", "bg-orange-600", "bg-amber-600", "bg-lime-700", "bg-emerald-600", "bg-teal-600", "bg-cyan-700",
+  "bg-sky-600", "bg-blue-600", "bg-indigo-600", "bg-violet-600", "bg-purple-600", "bg-fuchsia-600", "bg-pink-600", "bg-rose-700", "bg-stone-600"];
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/pos/[id]">) {
   const me = await requirePermission("orders.create");
@@ -29,7 +32,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   if (!order) notFound();
 
   const open = order.status === "open";
-  const shownCat = (cats ?? []).find((c) => c.id === cat) ?? (cats ?? [])[0];
+  const catIndex = (cats ?? []).findIndex((c) => c.id === cat);
+  const shownCat = catIndex >= 0 ? (cats ?? [])[catIndex] : null; // none = show the section buttons
+  const color = (i: number) => COLORS[i % COLORS.length];
   const can = (p: string) => me.permissions.includes(p);
   const total = Number(totals?.total ?? 0), paid = Number(totals?.paid ?? 0), due = total - paid;
   const table = (order.restaurant_tables as unknown as { name: string } | null)?.name;
@@ -44,55 +49,35 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const kName: Record<string, string> = { new: t.kNew, preparing: t.kPreparing, ready: t.kReady, served: t.kServed };
 
   return (
-    <div className="grid max-w-6xl gap-6 lg:grid-cols-[1fr_24rem]">
-      <div className="space-y-4">
+    <div className="grid gap-4 lg:h-[calc(100dvh-7rem)] lg:grid-cols-[1fr_22rem]">
+      <div className="flex min-h-0 flex-col gap-3">
         <div className="flex items-center gap-3">
           <Link href="/pos" className={smallBtn}>← {t.back}</Link>
           <h1 className="text-2xl font-semibold">#{order.order_no} · {table ?? (order.split_from ? t.separateBill : t.takeaway)}</h1>
           {!open && <span className="rounded bg-slate-200 px-2 py-1 text-sm">{order.status === "closed" ? t.closed : t.voided}</span>}
           {order.status !== "void" && <Link href={`/pos/${order.id}/receipt`} className={`${smallBtn} ml-auto py-2`}>{t.printReceipt}</Link>}
         </div>
-        {open && can("orders.transfer") && freeTables.length > 0 && (
-          <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
-            <select name="table_id" required className={input} aria-label={t.moveTo}>
-              {freeTables.map((x) => (
-                <option key={x.id} value={x.id}>{(x.dining_areas as unknown as { name: string }).name} · {x.name}</option>
-              ))}
-            </select>
-            <button className={smallBtn}>{t.moveTo}</button>
-          </form>
-        )}
-        {open && can("orders.transfer") && table && mergeTargets.length > 0 && (
-          <form action={mergeOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
-            <select name="into" required className={input} aria-label={t.joinWith}>
-              {mergeTargets.map((o) => <option key={o.id} value={o.id}>#{o.order_no} · {tableOf(o)}</option>)}
-            </select>
-            <button className={smallBtn}>{t.joinWith}</button>
-          </form>
-        )}
-        {(order.split_from || bills.length > 0) && (
-          <div data-testid="bills" className="flex flex-wrap gap-2 text-sm">
-            {order.split_from && <Link href={`/pos/${order.split_from}`} className={`${smallBtn} py-2`}>← {t.mainBill}</Link>}
-            {bills.map((b) => <Link key={b.id} href={`/pos/${b.id}`} className={`${smallBtn} bg-amber-50 py-2`}>{t.separateBill} #{b.order_no}</Link>)}
-          </div>
-        )}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {open && !shownCat && (
+          <nav className="grid min-h-0 flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-5" aria-label={t.categories}>
+            {(cats ?? []).map((c, n) => (
+              <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`}
+                className={`${color(n)} flex min-h-16 items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
+                {c.name}
+              </Link>
+            ))}
+          </nav>
+        )}
         {open && shownCat && (
-          <section className="space-y-3">
-            {/* One category at a time: big tabs, then big product buttons. */}
-            <nav className="flex flex-wrap gap-2" aria-label={t.categories}>
-              {(cats ?? []).map((c) => (
-                <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`} aria-current={c.id === shownCat.id ? "page" : undefined}
-                  className={`rounded-lg px-4 py-3 font-semibold ring-1 ring-slate-300 ${c.id === shownCat.id ? "bg-slate-900 text-white" : "bg-white"}`}>
-                  {c.name}
-                </Link>
-              ))}
-            </nav>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <section className="flex min-h-0 flex-1 flex-col gap-3">
+            <Link href={`/pos/${order.id}`} className={`${color(catIndex)} flex items-center gap-3 rounded-2xl px-5 py-3 text-xl font-bold text-white shadow`}>
+              <span className="text-3xl">←</span> {shownCat.name}
+            </Link>
+            <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
               {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
-                <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)}>
-                  <button className="flex h-24 w-full flex-col items-center justify-center rounded-xl bg-white p-2 text-center text-lg font-semibold ring-1 ring-slate-200 hover:bg-green-50 active:bg-green-100">
-                    {p.name}<span className="text-sm font-normal text-slate-500">{gel(p.price)}</span>
+                <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)} className="min-h-20">
+                  <button className={`${color(catIndex)} flex h-full w-full flex-col items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
+                    {p.name}<span className="mt-1 text-sm font-normal opacity-90">{gel(p.price)}</span>
                   </button>
                 </form>
               ))}
@@ -101,7 +86,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         )}
       </div>
 
-      <aside className="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200 lg:sticky lg:top-4 lg:self-start">
+      <aside className="flex min-h-0 flex-col gap-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
         <ul className="divide-y divide-slate-100">
           {(items ?? []).length === 0 && <li className="py-2 text-slate-500">{t.noItems}</li>}
           {(items ?? []).map((i) => {
@@ -141,6 +127,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                   )}
                 </div>
               ))}
+              {i.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {i.void_reason}</p>}
+              {open && i.status === "active" && (
+                <details className="pl-4">
+                  <summary className="w-fit cursor-pointer rounded px-2 text-lg leading-none text-slate-500 hover:bg-slate-100" aria-label={t.more}>⋯</summary>
+                  <div className="mt-1 space-y-2">
               {open && i.status === "active" && !i.kitchen_status && choices.length > 0 && (
                 <form action={addModifier.bind(null, order.id)} className="flex gap-2 pl-4">
                   <input type="hidden" name="item_id" value={i.id} />
@@ -150,7 +141,6 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                   <button className={`${smallBtn} min-h-8`}>{t.addExtra}</button>
                 </form>
               )}
-              {i.status === "void" && <p className="text-xs text-slate-500">{t.voided}: {i.void_reason}</p>}
               {canSplit && i.status === "active" && (
                 <form action={splitItem.bind(null, order.id, i.id)}>
                   <button className={`${smallBtn} min-h-8`}>{t.splitOne}</button>
@@ -163,30 +153,41 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
                   <button className={`${smallBtn} min-h-9`}>{t.void}</button>
                 </form>
               )}
+                  </div>
+                </details>
+              )}
             </li>
             );
           })}
         </ul>
 
-        {open && unsent && (
-          <form action={sendToKitchen.bind(null, order.id)}>
-            <button className="w-full rounded-lg bg-amber-500 px-4 font-semibold text-white">{t.sendToKitchen}</button>
+        <details data-testid="more" className="rounded-lg bg-slate-50 p-2 text-sm">
+          <summary className="cursor-pointer py-1 font-semibold text-slate-600">{t.more}</summary>
+          <div className="mt-2 space-y-3">
+        {open && can("orders.transfer") && freeTables.length > 0 && (
+          <form action={moveOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="table_id" required className={input} aria-label={t.moveTo}>
+              {freeTables.map((x) => (
+                <option key={x.id} value={x.id}>{(x.dining_areas as unknown as { name: string }).name} · {x.name}</option>
+              ))}
+            </select>
+            <button className={smallBtn}>{t.moveTo}</button>
           </form>
         )}
-
-        <dl className="space-y-1 border-t border-slate-200 pt-3">
-          {discount && <>
-            <div className="flex justify-between text-slate-600"><dt>{t.subtotal}</dt><dd>{gel(totals?.subtotal ?? 0)}</dd></div>
-            <div className="flex justify-between text-green-700">
-              <dt>{t.discount} {discount.kind === "percent" ? `${Number(discount.value)}%` : ""} · {discount.reason}</dt>
-              <dd data-testid="discount">−{gel(totals?.discount ?? 0)}</dd>
-            </div>
-          </>}
-          <div className="flex justify-between text-lg font-semibold"><dt>{t.total}</dt><dd data-testid="total">{gel(total)}</dd></div>
-          <div className="flex justify-between text-slate-600"><dt>{t.paid}</dt><dd>{gel(paid)}</dd></div>
-          <div className="flex justify-between font-semibold"><dt>{t.due}</dt><dd data-testid="due">{gel(due)}</dd></div>
-        </dl>
-
+        {open && can("orders.transfer") && table && mergeTargets.length > 0 && (
+          <form action={mergeOrder.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="into" required className={input} aria-label={t.joinWith}>
+              {mergeTargets.map((o) => <option key={o.id} value={o.id}>#{o.order_no} · {tableOf(o)}</option>)}
+            </select>
+            <button className={smallBtn}>{t.joinWith}</button>
+          </form>
+        )}
+        {(order.split_from || bills.length > 0) && (
+          <div data-testid="bills" className="flex flex-wrap gap-2 text-sm">
+            {order.split_from && <Link href={`/pos/${order.split_from}`} className={`${smallBtn} py-2`}>← {t.mainBill}</Link>}
+            {bills.map((b) => <Link key={b.id} href={`/pos/${b.id}`} className={`${smallBtn} bg-amber-50 py-2`}>{t.separateBill} #{b.order_no}</Link>)}
+          </div>
+        )}
         {open && can("orders.discount") && (discount ? (
           <form action={removeDiscount.bind(null, order.id)} className="flex gap-2">
             <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
@@ -203,17 +204,6 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             <button className={`${smallBtn} min-h-9`}>{t.applyDiscount}</button>
           </form>
         ))}
-
-        {open && due > 0 && can("payments.take") && (
-          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
-            <select name="method" className={input} aria-label={t.method}>
-              <option value="cash">{t.cash}</option>
-              <option value="card">{t.card}</option>
-            </select>
-            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.amount} />
-            <button className="flex-1 rounded-lg bg-green-700 px-4 font-semibold text-white">{t.pay}</button>
-          </form>
-        )}
 
         {(payments ?? []).length > 0 && (
           <ul className="space-y-2 border-t border-slate-200 pt-3 text-sm">
@@ -241,6 +231,39 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             <button className={`${smallBtn} min-h-9 text-red-700`}>{t.voidOrder}</button>
           </form>
         )}
+          </div>
+        </details>
+        </div>
+        {open && unsent && (
+          <form action={sendToKitchen.bind(null, order.id)}>
+            <button className="w-full rounded-xl bg-amber-500 px-4 py-4 text-lg font-bold text-white shadow">{t.sendToKitchen}</button>
+          </form>
+        )}
+
+        <dl className="space-y-1 border-t border-slate-200 pt-3">
+          {discount && <>
+            <div className="flex justify-between text-slate-600"><dt>{t.subtotal}</dt><dd>{gel(totals?.subtotal ?? 0)}</dd></div>
+            <div className="flex justify-between text-green-700">
+              <dt>{t.discount} {discount.kind === "percent" ? `${Number(discount.value)}%` : ""} · {discount.reason}</dt>
+              <dd data-testid="discount">−{gel(totals?.discount ?? 0)}</dd>
+            </div>
+          </>}
+          <div className="flex justify-between text-lg font-semibold"><dt>{t.total}</dt><dd data-testid="total">{gel(total)}</dd></div>
+          <div className="flex justify-between text-slate-600"><dt>{t.paid}</dt><dd>{gel(paid)}</dd></div>
+          <div className="flex justify-between font-semibold"><dt>{t.due}</dt><dd data-testid="due">{gel(due)}</dd></div>
+        </dl>
+
+        {open && due > 0 && can("payments.take") && (
+          <form action={pay.bind(null, order.id)} className="flex flex-wrap gap-2">
+            <select name="method" className={input} aria-label={t.method}>
+              <option value="cash">{t.cash}</option>
+              <option value="card">{t.card}</option>
+            </select>
+            <input key={due} name="amount" defaultValue={due.toFixed(2)} required inputMode="decimal" className={`${input} w-28`} aria-label={t.amount} />
+            <button className="flex-1 rounded-lg bg-green-700 px-4 font-semibold text-white">{t.pay}</button>
+          </form>
+        )}
+
       </aside>
     </div>
   );
