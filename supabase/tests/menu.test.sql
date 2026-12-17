@@ -64,3 +64,14 @@ select pg_temp.check(exists (
   select 1 from public.audit_logs where entity = 'products' and action = 'update'
     and actor_id = '00000000-0000-0000-0000-0000000000e1'
     and old_data ->> 'price' = '18.50' and new_data ->> 'price' = '19.90'), 'price change audited');
+
+-- Sections inside sections, no loops
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into public.menu_categories (id, name) values ('00000000-0000-0000-0000-0000000009a1', 'Grp A'), ('00000000-0000-0000-0000-0000000009a2', 'Grp B');
+update public.menu_categories set parent_id = '00000000-0000-0000-0000-0000000009a1' where id = '00000000-0000-0000-0000-0000000009a2';
+do $$ begin
+  update public.menu_categories set parent_id = '00000000-0000-0000-0000-0000000009a2' where id = '00000000-0000-0000-0000-0000000009a1';
+  raise exception 'FAIL: loop allowed';
+exception when check_violation then raise notice 'ok: section loop refused';
+end $$;

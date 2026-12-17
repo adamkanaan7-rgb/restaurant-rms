@@ -21,7 +21,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
     supabase.from("order_items").select("id, product_id, name, unit_price, quantity, status, void_reason, kitchen_status, products(category_id, station_id), order_item_modifiers(id, modifier_id, name, price, status, void_reason)").eq("order_id", id).order("created_at"),
     supabase.from("payments").select("id, method, amount, status, void_reason").eq("order_id", id).order("created_at"),
     supabase.from("order_totals").select("total, paid, subtotal, discount").eq("order_id", id).maybeSingle(),
-    supabase.from("menu_categories").select("id, name, name_en, name_ru").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("menu_categories").select("id, parent_id, name, name_en, name_ru").eq("is_active", true).order("sort_order").order("name"),
     supabase.from("products").select("id, category_id, name, name_en, name_ru, price").eq("is_active", true).order("name"),
     supabase.from("order_discounts").select("kind, value, reason").eq("order_id", id).eq("status", "active").maybeSingle(),
     supabase.from("restaurant_tables").select("id, name, dining_areas!inner(name, is_active)").eq("is_active", true).eq("dining_areas.is_active", true).order("name"),
@@ -35,6 +35,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
   const catIndex = (cats ?? []).findIndex((c) => c.id === cat);
   const shownCat = catIndex >= 0 ? (cats ?? [])[catIndex] : null; // none = show the section buttons
   const color = (i: number) => COLORS[i % COLORS.length];
+  // Sections can hold sections (Alcohol > Wine > ...). A parent that is hidden counts as no parent.
+  const parentOf = (c: { parent_id: string | null }) => ((cats ?? []).some((x) => x.id === c.parent_id) ? c.parent_id : null);
+  const subCats = (cats ?? []).map((c, n) => ({ c, n })).filter(({ c }) => parentOf(c) === (shownCat?.id ?? null));
+  const upHref = shownCat && parentOf(shownCat) ? `/pos/${id}?cat=${parentOf(shownCat)}` : `/pos/${id}`;
   const can = (p: string) => me.permissions.includes(p);
   const total = Number(totals?.total ?? 0), paid = Number(totals?.paid ?? 0), due = total - paid;
   const table = (order.restaurant_tables as unknown as { name: string } | null)?.name;
@@ -65,9 +69,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           {order.status !== "void" && <Link href={`/pos/${order.id}/receipt`} className={`${smallBtn} ml-auto py-2`}>{t.printReceipt}</Link>}
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {open && !shownCat && (
+        {open && shownCat && (
+          <Link href={upHref} className={`${color(catIndex)} flex items-center gap-3 rounded-2xl px-5 py-3 text-xl font-bold text-white shadow`}>
+            <span className="text-3xl">←</span> {tr(shownCat, locale)}
+          </Link>
+        )}
+        {open && subCats.length > 0 && (
           <nav className="grid min-h-0 flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-5" aria-label={t.categories}>
-            {(cats ?? []).map((c, n) => (
+            {subCats.map(({ c, n }) => (
               <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`}
                 className={`${color(n)} flex min-h-16 items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
                 {tr(c, locale)}
@@ -75,11 +84,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
             ))}
           </nav>
         )}
-        {open && shownCat && (
+        {open && shownCat && subCats.length === 0 && (
           <section className="flex min-h-0 flex-1 flex-col gap-3">
-            <Link href={`/pos/${order.id}`} className={`${color(catIndex)} flex items-center gap-3 rounded-2xl px-5 py-3 text-xl font-bold text-white shadow`}>
-              <span className="text-3xl">←</span> {tr(shownCat, locale)}
-            </Link>
             <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
               {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
                 <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)} className="min-h-20">

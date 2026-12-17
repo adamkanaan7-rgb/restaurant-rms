@@ -15,7 +15,8 @@ export async function saveCategory(_: Result, f: FormData): Promise<Result> {
   if (!Number.isInteger(sort_order)) return { ok: false, message: "Order must be a whole number" };
   const tr = translations(f, 80);
   if (!tr) return { ok: false, message: "Translation too long (max 80 characters)" };
-  const row = { name, ...tr, sort_order, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
+  const parent_id = text(f, "parent_id") || null; // DB refuses a section inside itself
+  const row = { name, ...tr, parent_id, sort_order, ...(f.has("id") && { is_active: f.get("is_active") === "on" }) };
   return saveRow("menu.manage", "menu_categories", text(f, "id"), row, "/menu");
 }
 
