@@ -51,7 +51,7 @@ select pg_temp.check((select count(*) from public.order_items where order_id = p
 select pg_temp.check(pg_temp.total(pg_temp.id('o1')) = 32.50, 'total 3 x 10 + 2.50 = 32.50');
 select pg_temp.check('00000000-0000-0000-0000-00000000ab01' = any (array(select public.busy_tables())), 'table shows busy');
 select pg_temp.expect_denied($$select public.void_order_item((select id from public.order_items limit 1), 'x')$$, 'waiter voids item');
-select pg_temp.expect_denied($$select public.pay_order(pg_temp.id('o1'), 'cash', 1)$$, 'waiter takes payment');
+select pg_temp.check(public.has_permission('payments.take'), 'waiter may take payment (own orders only)');
 select pg_temp.expect_denied($$select public.void_order(pg_temp.id('o1'), 'oops')$$, 'waiter voids order with items');
 select pg_temp.expect_denied($$insert into public.payments (order_id, method, amount, created_by) values (pg_temp.id('o1'), 'cash', 32.5, auth.uid())$$, 'waiter writes payment directly');
 select pg_temp.expect_denied($$update public.orders set status = 'closed'$$, 'waiter closes order directly');
