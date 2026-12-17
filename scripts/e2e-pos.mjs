@@ -66,11 +66,10 @@ async function tap(page, name, expectTotal) {
   await page.goto(B + "/pos");
   await page.getByRole("link", { name: /QA T2 · 8.10/ }).click();
   await page.waitForURL(/\/pos\/[0-9a-f-]{36}$/);
-  await openAll(page);
-  await page.locator("select[name=method]").selectOption("cash");
-  await page.getByRole("textbox", { name: "Amount" }).fill("5");
-  await page.getByTestId("pay-part").click();
-  await page.getByTestId("due").filter({ hasText: "3.10" }).waitFor(); step("part cash payment 5.00, 3.10 left");
+  await page.getByRole("button", { name: "÷2" }).click();
+  assert.equal(await page.getByRole("textbox", { name: "Amount" }).inputValue(), "4.05");
+  await page.getByRole("button", { name: /Card/ }).click(); // guest 1 pays half by card
+  await page.getByTestId("due").filter({ hasText: "4.05" }).waitFor(); step("÷2: first card pays 4.05, 4.05 left");
 
   await openAll(page);
   await page.locator("li", { hasText: "QA Lemonade" }).locator("input[name=reason]").fill("test");
@@ -78,15 +77,14 @@ async function tap(page, name, expectTotal) {
   await page.locator("p[role=alert]").waitFor();
   assert.match(await page.locator("p[role=alert]").innerText(), /More is already paid/); step("cancel below paid amount refused");
 
-  await openAll(page);
-  await page.getByRole("textbox", { name: "Amount" }).fill("4");
-  await page.getByTestId("pay-part").click();
+  await page.getByRole("textbox", { name: "Amount" }).fill("5");
+  await page.getByRole("button", { name: /Cash/ }).click();
   await page.locator("p[role=alert]").filter({ hasText: "more than due" }).waitFor(); step("overpay refused");
 
   await page.getByRole("button", { name: /Card/ }).click(); // big button pays all that is due
   await page.waitForURL(/\/receipt$/);
   const receipt = await page.getByTestId("receipt").innerText();
-  assert.match(receipt, /8\.10/); assert.match(receipt, /Not a fiscal receipt/); step("card pays the rest, receipt shown");
+  assert.match(receipt, /8\.10/); assert.match(receipt, /Not a fiscal receipt/); step("second card pays the rest, receipt shown");
   await page.getByRole("link", { name: /Back/ }).click();
   await page.getByRole("button", { name: /QA T1/ }).waitFor(); step("table free again");
 
