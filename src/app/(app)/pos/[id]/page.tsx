@@ -85,7 +85,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           </Link>
         )}
         {open && !splitMode && subCats.length > 0 && (
-          <nav className="grid min-h-0 flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-5" aria-label={t.categories}>
+          <nav className="grid min-h-0 flex-1 auto-rows-[minmax(min-content,1fr)] grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-5" aria-label={t.categories}>
             {subCats.map(({ c, n }) => (
               <Link key={c.id} href={`/pos/${order.id}?cat=${c.id}`}
                 className={`${color(n)} flex min-h-16 items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
@@ -127,7 +127,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
         )}
         {open && !splitMode && shownCat && subCats.length === 0 && (
           <section className="flex min-h-0 flex-1 flex-col gap-3">
-            <div className="grid flex-1 auto-rows-fr grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
+            <div className="grid flex-1 auto-rows-[minmax(min-content,1fr)] grid-cols-3 gap-3 overflow-y-auto xl:grid-cols-4">
               {(products ?? []).filter((p) => p.category_id === shownCat.id).map((p) => (
                 <form key={p.id} action={addItem.bind(null, order.id, p.id, shownCat.id)} className="min-h-20">
                   <button className={`${color(catIndex)} flex h-full w-full flex-col items-center justify-center rounded-2xl p-2 text-center text-base font-bold leading-tight text-white shadow [overflow-wrap:anywhere] active:scale-95 2xl:text-lg`}>
