@@ -7,7 +7,8 @@ import { useEffect } from "react";
 // On beforeprint so Ctrl+P works too, not only the button.
 function sizePage() {
   const receipt = document.querySelector<HTMLElement>('[data-testid="receipt"]');
-  const mm = receipt ? Math.ceil((receipt.offsetHeight * 25.4) / 96) + 2 : 200;
+  // At least 81 mm tall: a page wider than tall makes Chrome switch the printer to landscape.
+  const mm = Math.max(81, receipt ? Math.ceil((receipt.offsetHeight * 25.4) / 96) + 2 : 200);
   let style = document.getElementById("receipt-page") as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement("style");
