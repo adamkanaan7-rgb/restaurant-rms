@@ -119,8 +119,8 @@ async function tap(page, name, expectTotal) {
   await page.getByTestId("total").filter({ hasText: "0.00" }).waitFor();
   assert.match(await page.locator("main aside").innerText(), /Cancelled: wrong item/); step("item cancelled with reason, still listed");
   await openAll(page);
-  await page.locator("form", { has: page.getByRole("button", { name: "Cancel order" }) }).locator("input[name=reason]").fill("test order");
-  await page.getByRole("button", { name: "Cancel order" }).click();
+  await page.getByTestId("cancel-order").locator("input[name=reason]").fill("test order");
+  await page.getByTestId("cancel-order").getByRole("button", { name: "Cancel order", exact: true }).click();
   await page.waitForURL(B + "/pos"); step("takeaway order cancelled");
 
   assert.deepEqual(errors, []); step("no browser errors");
