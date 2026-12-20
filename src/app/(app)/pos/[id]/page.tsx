@@ -279,12 +279,6 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           </ul>
         )}
 
-        {open && paid === 0 && (can("orders.void") || !(items ?? []).some((i) => i.status === "active")) && (
-          <form action={voidOrder.bind(null, order.id)} className="flex gap-2 border-t border-slate-200 pt-3">
-            <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm`} />
-            <button className={`${smallBtn} min-h-9 text-red-700`}>{t.voidOrder}</button>
-          </form>
-        )}
           </div>
         </details>
         </div>
@@ -310,6 +304,16 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/po
           <div className="flex justify-between font-semibold"><dt>{t.due}</dt><dd data-testid="due">{gel(due)}</dd></div>
         </dl>
 
+        {open && paid === 0 && (can("orders.void") || !(items ?? []).some((i) => i.status === "active")) && (
+          // Two steps (open, then type a reason) so one stray tap can't cancel a table's order.
+          <details data-testid="cancel-order" className="rounded-xl border border-red-200 text-red-700">
+            <summary className="cursor-pointer list-none px-4 py-3 text-center font-bold">✕ {t.voidOrder}</summary>
+            <form action={voidOrder.bind(null, order.id)} className="flex gap-2 px-3 pb-3">
+              <input name="reason" required maxLength={200} placeholder={t.reason} className={`${input} min-h-9 flex-1 text-sm text-slate-900`} />
+              <button className={`${smallBtn} min-h-9 border-red-300 text-red-700`}>{t.voidOrder}</button>
+            </form>
+          </details>
+        )}
         {open && due > 0 && can("payments.take") && (
           <PayBox key={`${due}${error ?? ""}`} action={pay.bind(null, order.id)} due={due} t={{ amount: t.amount, cash: t.cash, card: t.card }} />
         )}
